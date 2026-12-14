@@ -82,6 +82,7 @@ fun EhPreviewCard(
             }
         },
         modifier = modifier,
+        transparent = true,
     ) {
         Image(
             painter = painter,
@@ -97,6 +98,7 @@ fun EhPreviewCard(
 fun EhPreviewItem(
     galleryPreview: GalleryPreview?,
     position: Int,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
     Box(contentAlignment = Alignment.Center) {
@@ -104,13 +106,15 @@ fun EhPreviewItem(
             EhPreviewCard(
                 model = galleryPreview,
                 onClick = onClick,
-                modifier = Modifier.aspectRatio(DEFAULT_RATIO),
+                modifier = modifier.aspectRatio(DEFAULT_RATIO),
             )
         } else {
             CrystalCard(
                 onClick = onClick,
-                modifier = Modifier.aspectRatio(DEFAULT_RATIO),
-            ) {}
+                modifier = modifier.aspectRatio(DEFAULT_RATIO),
+                transparent = true,
+                content = {},
+            )
         }
     }
     Text(text = "${position + 1}")

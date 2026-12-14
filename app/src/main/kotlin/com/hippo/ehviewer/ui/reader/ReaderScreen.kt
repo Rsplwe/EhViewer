@@ -50,21 +50,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.res.colorResource
+import androidx.lifecycle.viewModelScope
 import arrow.core.Either
 import arrow.core.Either.Companion.catch
 import arrow.core.raise.ensure
 import arrow.core.right
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.model.BaseGalleryInfo
+import com.ehviewer.core.model.GalleryDetail
 import com.ehviewer.core.ui.util.Await
 import com.ehviewer.core.ui.util.asyncInVM
+import com.ehviewer.core.ui.util.rememberInVM
 import com.ehviewer.core.ui.util.rememberSystemUiController
 import com.ehviewer.core.ui.util.thenIf
 import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.launchIO
 import com.ehviewer.core.util.unreachable
+import com.ehviewer.core.util.withIOContext
 import com.hippo.ehviewer.EhDB
 import com.hippo.ehviewer.Settings
+import com.hippo.ehviewer.client.EhEngine
+import com.hippo.ehviewer.client.EhUrl
 import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.download.DownloadManager
 import com.hippo.ehviewer.download.archiveFile
@@ -77,6 +83,8 @@ import com.hippo.ehviewer.gallery.useArchivePageLoader
 import com.hippo.ehviewer.gallery.useEhPageLoader
 import com.hippo.ehviewer.ui.MainActivity
 import com.hippo.ehviewer.ui.Screen
+import com.hippo.ehviewer.ui.screen.collectPreviewItems
+import com.hippo.ehviewer.ui.screen.detailCache
 import com.hippo.ehviewer.ui.theme.EhTheme
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitInputText
@@ -94,12 +102,15 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReadingModeType
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
+import moe.tarsin.coroutines.runSuspendCatching
 import moe.tarsin.string
 import okio.Path.Companion.toPath
 
@@ -339,6 +350,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?) {
                 )
             }
         }
+        val previews = info?.rememberGalleryDetail()?.value?.collectPreviewItems()
         ReaderAppBars(
             visible = appbarVisible,
             title = pageLoader.title,
@@ -346,6 +358,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?) {
             showSeekBar = showSeekbar,
             slider = sync.slider,
             totalPages = pageLoader.size,
+            previews = previews,
             onSliderValueChange = sync::sliderScrollTo,
             onClickSettings = {
                 launch {
@@ -373,6 +386,16 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun BaseGalleryInfo.rememberGalleryDetail() = rememberInVM(this) {
+    val cached = detailCache[gid]
+    mutableStateOf(cached).also {
+        cached ?: viewModelScope.launch(Dispatchers.IO) {
+            runSuspendCatching { EhEngine.getGalleryDetail(EhUrl.getGalleryDetailUrl(gid, token)) }.getOrNull()
+        }
     }
 }
 

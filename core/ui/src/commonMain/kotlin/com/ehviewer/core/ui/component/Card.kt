@@ -22,12 +22,17 @@ fun CrystalCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    transparent: Boolean = false,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable ColumnScope.() -> Unit,
 ) = OutlinedCard(
     onClick = onClick,
     onLongClick = onLongClick,
     modifier = modifier,
+    colors = CardDefaults.outlinedCardColors(
+        containerColor = if (transparent) Color.Transparent else Color.Unspecified,
+        disabledContainerColor = if (transparent) Color.Transparent else Color.Unspecified,
+    ),
     border = crystalCardBorder(),
     interactionSource = interactionSource,
     content = content,
@@ -37,10 +42,15 @@ fun CrystalCard(
 fun CrystalCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    transparent: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) = OutlinedCard(
     onClick = onClick,
     modifier = modifier,
+    colors = CardDefaults.outlinedCardColors(
+        containerColor = if (transparent) Color.Transparent else Color.Unspecified,
+        disabledContainerColor = if (transparent) Color.Transparent else Color.Unspecified,
+    ),
     border = crystalCardBorder(),
     content = content,
 )

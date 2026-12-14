@@ -786,7 +786,7 @@ private fun List<GalleryTagGroup>.artistTag() = find { (ns, _) -> ns == TagNames
 
 @Composable
 context(_: Context)
-private fun GalleryDetail.collectPreviewItems() = rememberInVM(previewList) {
+fun GalleryDetail.collectPreviewItems() = rememberInVM(previewList) {
     val pageSize = previewList.size
     val pages = pages
     val previewPagesMap = previewList.associateBy { it.position } as MutableMap
