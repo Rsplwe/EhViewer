@@ -394,7 +394,7 @@ private fun BaseGalleryInfo.rememberGalleryDetail() = rememberInVM(this) {
     val cached = detailCache[gid]
     mutableStateOf(cached).also {
         cached ?: viewModelScope.launch(Dispatchers.IO) {
-            runSuspendCatching { EhEngine.getGalleryDetail(EhUrl.getGalleryDetailUrl(gid, token)) }.getOrNull()
+            runSuspendCatching { it.value = EhEngine.getGalleryDetail(EhUrl.getGalleryDetailUrl(gid, token)) }
         }
     }
 }
