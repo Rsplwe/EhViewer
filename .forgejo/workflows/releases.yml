@@ -33,22 +33,10 @@ jobs:
           toolchain: nightly-2026-10-07
           targets: aarch64-linux-android, thumbv7neon-linux-androideabi
 
-      - name: Rust Cache
-        uses: https://github.com/Swatinem/rust-cache@v2
-        with:
-          workspaces: "./app/src/main/rust"
-
-      - name: CMake Cache
-        uses: actions/cache/restore@v5
-        with:
-          path: app/.cxx
-          key: cmake-
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-encryption-key: ${{ secrets.GradleEncryptionKey }}
-          cache-read-only: true
+          cache-disabled: true
 
       - name: Generate Baseline Profile
         run: ./gradlew generateBaselineProfile

@@ -29,12 +29,6 @@ jobs:
           toolchain: nightly-2026-10-07
           targets: aarch64-linux-android, thumbv7neon-linux-androideabi
 
-      - name: Rust Cache
-        uses: https://github.com/Swatinem/rust-cache@v2
-        with:
-          workspaces: "./app/src/main/rust"
-          shared-key: ${{ runner.os }}
-
       - name: Rustfmt Check
         working-directory: ./app/src/main/rust
         run: cargo fmt --all -- --check
@@ -46,7 +40,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: true
+          cache-disabled: true
 
       - name: Check build-logic
         run: ./gradlew :build-logic:convention:check
@@ -75,24 +69,10 @@ jobs:
           toolchain: nightly-2026-10-07
           targets: aarch64-linux-android, thumbv7neon-linux-androideabi
 
-      - name: Rust Cache
-        uses: https://github.com/Swatinem/rust-cache@v2
-        with:
-          workspaces: "./app/src/main/rust"
-          shared-key: ${{ runner.os }}
-          save-if: "false"
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-encryption-key: ${{ secrets.GradleEncryptionKey }}
-
-      - name: CMake Cache
-        uses: actions/cache@v5
-        with:
-          path: app/.cxx
-          key: cmake-default-${{ hashFiles('rust-toolchain.toml', 'settings.gradle.kts', 'app/src/main/cpp/CMakeLists.txt', 'app/src/main/rust/Cargo.lock') }}
-          restore-keys: cmake-default-
 
       - name: Build
         run: ./gradlew assembleDefaultRelease
