@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: nekomoee
+    runs-on: skymkmk
     steps:
       - name: Free disk space
         run: rm -rf $AGENT_TOOLSDIRECTORY
