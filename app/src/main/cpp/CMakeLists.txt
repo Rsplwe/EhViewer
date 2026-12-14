@@ -32,7 +32,7 @@ option(XZ_TOOL_XZDEC OFF)
 FetchContent_Declare(
         liblzma
         GIT_REPOSITORY https://github.com/tukaani-project/xz.git
-        GIT_TAG v5.8.3
+        GIT_TAG v5.8.5
         GIT_SHALLOW 1
 )
 
@@ -100,15 +100,12 @@ set(LIBARCHIVE_PATCH ${CMAKE_CURRENT_LIST_DIR}/0001-Fix-zip_time-performance.pat
 FetchContent_Declare(
         libarchive
         GIT_REPOSITORY https://github.com/libarchive/libarchive.git
-        GIT_TAG v3.8.9
+        GIT_TAG v3.8.11
         GIT_SHALLOW 1
         PATCH_COMMAND git apply --check -R ${LIBARCHIVE_PATCH} || git apply ${LIBARCHIVE_PATCH}
 )
 
 FetchContent_MakeAvailable(libarchive)
-
-# https://github.com/libarchive/libarchive/commit/b91f32b55f111f2ee487793f331322dea282b02f
-target_compile_options(archive_static PRIVATE -Wno-error=unused-variable)
 
 target_link_libraries(archive_static liblzma libnettle)
 include_directories(${libarchive_SOURCE_DIR}/libarchive)
