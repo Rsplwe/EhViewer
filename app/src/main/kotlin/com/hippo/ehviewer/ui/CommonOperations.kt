@@ -297,17 +297,17 @@ suspend fun doGalleryInfoAction(info: BaseGalleryInfo) {
         }
     }
     val selected = awaitSelectItemWithIcon(items, EhUtils.getSuitableTitle(info))
-    when (selected) {
-        0 -> {
+    when {
+        selected == 0 -> {
             EhDB.putHistoryInfo(info)
             navToReader(info)
         }
-        1 -> if (downloaded) {
+        selected == 1 -> if (downloaded) {
             confirmRemoveDownload(info)
         } else {
             startDownload(false, info)
         }
-        2 -> if (favorited) {
+        selected == 2 -> if (favorited) {
             runSuspendCatching {
                 removeFromFavorites(info)
                 tip(R.string.remove_from_favorite_success)
@@ -322,7 +322,7 @@ suspend fun doGalleryInfoAction(info: BaseGalleryInfo) {
                 tip(R.string.add_to_favorite_failure)
             }
         }
-        3 -> showMoveDownloadLabel(info)
+        selected == 3 && downloaded -> showMoveDownloadLabel(info)
     }
 }
 
