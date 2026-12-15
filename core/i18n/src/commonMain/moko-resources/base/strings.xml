@@ -343,7 +343,7 @@
     <string name="settings_read_double_page_always">Always</string>
     <string name="settings_read_double_page_landscape">In landscape</string>
     <string name="settings_read_double_page_offset">Show first page alone</string>
-    <string name="settings_block_extraneous_ads">[Experimental] Block extraneous ads</string>
+    <string name="settings_block_extraneous_ads">Block extraneous ads</string>
     <string name="settings_ads_placeholder">[Optional] Pick placeholder to replace ads</string>
     <string name="settings_download">Download</string>
     <string name="settings_download_download_location">Download location</string>

@@ -327,7 +327,7 @@
     <string name="settings_read_double_page_always">始终启用</string>
     <string name="settings_read_double_page_landscape">横屏启用</string>
     <string name="settings_read_double_page_offset">首页单独显示</string>
-    <string name="settings_block_extraneous_ads">[实验性] 屏蔽外部广告</string>
+    <string name="settings_block_extraneous_ads">屏蔽外部广告</string>
     <string name="settings_ads_placeholder">[可选] 选择替换外部广告的图片</string>
     <string name="settings_download">下载</string>
     <string name="settings_download_download_location">下载路径</string>
