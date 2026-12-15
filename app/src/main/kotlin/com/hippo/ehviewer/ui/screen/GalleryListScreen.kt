@@ -23,6 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.LastPage
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.HeartBroken
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.Shuffle
@@ -45,6 +49,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -64,6 +69,7 @@ import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.ehviewer.core.database.model.QuickSearch
 import com.ehviewer.core.i18n.R
+import com.ehviewer.core.model.BaseGalleryInfo
 import com.ehviewer.core.ui.component.FAB_ANIMATE_TIME
 import com.ehviewer.core.ui.component.FabLayout
 import com.ehviewer.core.ui.component.FastScrollLazyColumn
@@ -71,10 +77,12 @@ import com.ehviewer.core.ui.component.LocalSideSheetState
 import com.ehviewer.core.ui.component.ProvideSideSheetContent
 import com.ehviewer.core.ui.icons.EhIcons
 import com.ehviewer.core.ui.icons.filled.GoTo
+import com.ehviewer.core.ui.icons.filled.Magnet
 import com.ehviewer.core.ui.util.Await
 import com.ehviewer.core.ui.util.HapticFeedbackType
 import com.ehviewer.core.ui.util.asyncState
 import com.ehviewer.core.ui.util.rememberHapticFeedback
+import com.ehviewer.core.ui.util.takeAndClear
 import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.launchIO
 import com.ehviewer.core.util.onEachLatest
@@ -97,7 +105,10 @@ import com.hippo.ehviewer.client.parser.GalleryPageUrlParser
 import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.ui.DrawerHandle
 import com.hippo.ehviewer.ui.Screen
+import com.hippo.ehviewer.ui.addToFavorites
+import com.hippo.ehviewer.ui.awaitFavoriteSlot
 import com.hippo.ehviewer.ui.awaitSelectDate
+import com.hippo.ehviewer.ui.collectBatchTorrentMagnetLinks
 import com.hippo.ehviewer.ui.destinations.ProgressScreenDestination
 import com.hippo.ehviewer.ui.doGalleryInfoAction
 import com.hippo.ehviewer.ui.main.AdvancedSearchOption
@@ -106,18 +117,23 @@ import com.hippo.ehviewer.ui.main.GalleryInfoGridItem
 import com.hippo.ehviewer.ui.main.GalleryInfoListItem
 import com.hippo.ehviewer.ui.main.GalleryList
 import com.hippo.ehviewer.ui.main.SearchFilter
+import com.hippo.ehviewer.ui.removeFromFavorites
+import com.hippo.ehviewer.ui.startDownload
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitInputText
 import com.hippo.ehviewer.ui.tools.awaitInputTextWithCheckBox
 import com.hippo.ehviewer.ui.tools.rememberMutableStateInDataStore
 import com.hippo.ehviewer.util.FavouriteStatusRouter
+import com.hippo.ehviewer.util.addTextToClipboard
+import com.hippo.ehviewer.util.bgWork
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.ramcosta.composedestinations.spec.Direction
 import kotlin.random.Random
 import kotlinx.coroutines.delay
+import moe.tarsin.coroutines.runSwallowingWithUI
 import moe.tarsin.navigate
 import moe.tarsin.snackbar
 import moe.tarsin.string
@@ -152,11 +168,13 @@ fun AnimatedVisibilityScope.GalleryListScreen(
     val searchBarState = rememberSearchBarState()
     val scrollBehavior = rememberSearchBarScrollBehavior()
     var fabExpanded by remember { mutableStateOf(false) }
+    val checkedInfoMap = remember { mutableStateMapOf<Long, BaseGalleryInfo>() }
+    val selectMode = checkedInfoMap.isNotEmpty()
 
     var category by rememberMutableStateInDataStore("SearchCategory") { EhUtils.ALL_CATEGORY }
     var advancedSearchOption by rememberMutableStateInDataStore("AdvancedSearchOption") { AdvancedSearchOption() }
 
-    DrawerHandle(!searchBarState.toExpand)
+    DrawerHandle(!selectMode && !searchBarState.toExpand)
 
     LaunchedEffect(urlBuilder) {
         if (urlBuilder.category != EhUtils.NONE) category = urlBuilder.category
@@ -195,6 +213,14 @@ fun AnimatedVisibilityScope.GalleryListScreen(
         listState.firstVisibleItemIndex
     } else {
         gridState.firstVisibleItemIndex
+    }
+
+    fun toggleSelection(info: BaseGalleryInfo) {
+        if (info.gid in checkedInfoMap) {
+            checkedInfoMap.remove(info.gid)
+        } else {
+            checkedInfoMap[info.gid] = info
+        }
     }
 
     if (isTopList) {
@@ -451,7 +477,7 @@ fun AnimatedVisibilityScope.GalleryListScreen(
     SearchBarScreen(
         onApplySearch = ::onApplySearch,
         searchBarState = searchBarState,
-        title = suitableTitle,
+        title = if (selectMode) stringResource(R.string.batch_selection_title, checkedInfoMap.size) else suitableTitle,
         searchFieldHint = searchBarHint,
         searchFieldState = searchFieldState,
         suggestionProvider = {
@@ -491,24 +517,58 @@ fun AnimatedVisibilityScope.GalleryListScreen(
             listMode = listMode,
             detailListState = listState,
             detailItemContent = { info ->
-                GalleryInfoListItem(
-                    onClick = { navigate(info.asDst()) },
-                    onLongClick = { launch { doGalleryInfoAction(info) } },
-                    info = info,
-                    showPages = showPages,
-                    showProgress = showProgress,
-                    modifier = Modifier.height(height),
-                )
+                val checked = info.gid in checkedInfoMap
+                CheckableItem(
+                    checked = checked,
+                    modifier = Modifier.animateItem(),
+                ) { interactionSource ->
+                    GalleryInfoListItem(
+                        onClick = {
+                            if (selectMode) toggleSelection(info) else navigate(info.asDst())
+                        },
+                        onLongClick = {
+                            if (selectMode) {
+                                toggleSelection(info)
+                            } else {
+                                launch {
+                                    doGalleryInfoAction(info) { checkedInfoMap[info.gid] = info }
+                                }
+                            }
+                        },
+                        info = info,
+                        showPages = showPages,
+                        showProgress = showProgress,
+                        modifier = Modifier.height(height),
+                        interactionSource = interactionSource,
+                    )
+                }
             },
             thumbListState = gridState,
             thumbItemContent = { info ->
-                GalleryInfoGridItem(
-                    onClick = { navigate(info.asDst()) },
-                    onLongClick = { launch { doGalleryInfoAction(info) } },
-                    info = info,
-                    showPages = showPages,
-                    showProgress = showProgress,
-                )
+                val checked = info.gid in checkedInfoMap
+                CheckableItem(
+                    checked = checked,
+                    modifier = Modifier.animateItem(),
+                ) { interactionSource ->
+                    GalleryInfoGridItem(
+                        onClick = {
+                            if (selectMode) toggleSelection(info) else navigate(info.asDst())
+                        },
+                        onLongClick = {
+                            if (selectMode) {
+                                toggleSelection(info)
+                            } else {
+                                launch {
+                                    doGalleryInfoAction(info) { checkedInfoMap[info.gid] = info }
+                                }
+                            }
+                        },
+                        info = info,
+                        showPages = showPages,
+                        showProgress = showProgress,
+                        interactionSource = interactionSource,
+                    )
+                }
             },
             onRefresh = {
                 urlBuilder.setRange(0)
@@ -532,43 +592,76 @@ fun AnimatedVisibilityScope.GalleryListScreen(
     )
 
     FabLayout(
-        hidden = hideFab,
-        expanded = fabExpanded,
-        onExpandChanged = { fabExpanded = it },
-        autoCancel = true,
+        hidden = hideFab && !selectMode,
+        expanded = fabExpanded || selectMode,
+        onExpandChanged = {
+            fabExpanded = it
+            checkedInfoMap.clear()
+        },
+        autoCancel = !selectMode,
     ) {
-        if (urlBuilder.mode in [MODE_NORMAL, MODE_UPLOADER, MODE_TAG]) {
-            onClick(Icons.Default.Shuffle) {
-                urlBuilder.setRange(Random.nextInt(100))
+        if (!selectMode) {
+            if (urlBuilder.mode in [MODE_NORMAL, MODE_UPLOADER, MODE_TAG]) {
+                onClick(Icons.Default.Shuffle) {
+                    urlBuilder.setRange(Random.nextInt(100))
+                    data.refresh()
+                }
+            }
+            onClick(Icons.Default.Refresh) {
+                urlBuilder.setRange(0)
                 data.refresh()
             }
-        }
-        onClick(Icons.Default.Refresh) {
-            urlBuilder.setRange(0)
-            data.refresh()
-        }
-        if (urlBuilder.mode != MODE_WHATS_HOT) {
-            onClick(EhIcons.Default.GoTo) {
-                if (isTopList) {
-                    val hint = string(R.string.go_to_hint, urlBuilder.page, TOPLIST_PAGES)
-                    val text = awaitInputText(title = gotoTitle, hint = hint, isNumber = true) { oriText ->
-                        val goto = ensureNotNull(oriText.trim().toIntOrNull()) { invalidNum }
-                        ensure(goto in 1..TOPLIST_PAGES) { outOfRange }
+            if (urlBuilder.mode != MODE_WHATS_HOT) {
+                onClick(EhIcons.Default.GoTo) {
+                    if (isTopList) {
+                        val hint = string(R.string.go_to_hint, urlBuilder.page, TOPLIST_PAGES)
+                        val text = awaitInputText(title = gotoTitle, hint = hint, isNumber = true) { oriText ->
+                            val goto = ensureNotNull(oriText.trim().toIntOrNull()) { invalidNum }
+                            ensure(goto in 1..TOPLIST_PAGES) { outOfRange }
+                        }
+                        urlBuilder.page = text.trim().toInt()
+                    } else {
+                        val date = awaitSelectDate()
+                        urlBuilder.setSeek(date)
                     }
-                    urlBuilder.page = text.trim().toInt()
-                } else {
-                    val date = awaitSelectDate()
-                    urlBuilder.setSeek(date)
+                    data.refresh()
                 }
-                data.refresh()
+                onClick(Icons.AutoMirrored.Default.LastPage) {
+                    if (isTopList) {
+                        urlBuilder.page = TOPLIST_PAGES
+                    } else {
+                        urlBuilder.setIndex("1", false)
+                    }
+                    data.refresh()
+                }
             }
-            onClick(Icons.AutoMirrored.Default.LastPage) {
-                if (isTopList) {
-                    urlBuilder.page = TOPLIST_PAGES
-                } else {
-                    urlBuilder.setIndex("1", false)
+        } else {
+            onClick(Icons.Default.DoneAll, autoClose = false) {
+                checkedInfoMap.putAll(data.itemSnapshotList.items.associateBy { it.gid })
+            }
+            onClick(Icons.Default.Download) {
+                val info = checkedInfoMap.takeAndClear()
+                runSwallowingWithUI {
+                    startDownload(false, *info.toTypedArray())
                 }
-                data.refresh()
+            }
+            onClick(EhIcons.Default.Magnet) {
+                val info = checkedInfoMap.takeAndClear()
+                val links = runSwallowingWithUI { bgWork { collectBatchTorrentMagnetLinks(info) } }
+                links.onSuccess { withUIContext { addTextToClipboard(it.joinToString("\n"), true) } }
+            }
+            onClick(Icons.Default.Favorite) {
+                val info = checkedInfoMap.takeAndClear()
+                val slot = awaitFavoriteSlot()
+                runSwallowingWithUI {
+                    info.forEach { addToFavorites(it, slot) }
+                }
+            }
+            onClick(Icons.Default.HeartBroken) {
+                val info = checkedInfoMap.takeAndClear()
+                runSwallowingWithUI {
+                    info.forEach { removeFromFavorites(it) }
+                }
             }
         }
     }

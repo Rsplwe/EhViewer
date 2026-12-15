@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
@@ -260,6 +261,24 @@ private suspend fun doModifyFavorites(
     add
 }
 
+context(_: DialogState)
+suspend fun awaitFavoriteSlot(): Int {
+    val items = buildList {
+        add(appCtx.getString(R.string.local_favorites))
+        if (Settings.hasSignedIn.value) {
+            addAll(Settings.favCat)
+        }
+    }
+    val selected = awaitSelectItem(items, R.string.add_favorites_dialog_title)
+    return if (selected == 0) LOCAL_FAVORITED else selected - 1
+}
+
+suspend fun addToFavorites(galleryInfo: GalleryInfo, slot: Int) = doModifyFavorites(
+    galleryInfo = galleryInfo,
+    slot = slot,
+    localFavorited = EhDB.containLocalFavorites(galleryInfo.gid),
+)
+
 suspend fun removeFromFavorites(galleryInfo: GalleryInfo) = doModifyFavorites(
     galleryInfo = galleryInfo,
     localFavorited = EhDB.containLocalFavorites(galleryInfo.gid),
@@ -275,7 +294,7 @@ context(nav: DestinationsNavigator)
 private fun navToReader(args: ReaderScreenArgs) = nav.navigate(ReaderScreenDestination(args)) { launchSingleTop = true }
 
 context(_: DialogState, _: MainActivity, _: DestinationsNavigator)
-suspend fun doGalleryInfoAction(info: BaseGalleryInfo) {
+suspend fun doGalleryInfoAction(info: BaseGalleryInfo, onSelect: (() -> Unit)? = null) {
     val downloaded = DownloadManager.getDownloadState(info.gid) != DownloadInfo.STATE_INVALID
     val favorited = info.favoriteSlot != NOT_FAVORITED
     val items = buildList {
@@ -295,7 +314,13 @@ suspend fun doGalleryInfoAction(info: BaseGalleryInfo) {
         if (downloaded) {
             add(Icons.AutoMirrored.Default.DriveFileMove to R.string.download_move_dialog_title)
         }
+        // Long press keeps doing what it always did, entering batch selection is
+        // an extra item instead of taking the gesture over.
+        if (onSelect != null) {
+            add(Icons.Default.Checklist to R.string.select_multiple)
+        }
     }
+    val selectItem = if (onSelect != null) items.lastIndex else -1
     val selected = awaitSelectItemWithIcon(items, EhUtils.getSuitableTitle(info))
     when {
         selected == 0 -> {
@@ -323,6 +348,7 @@ suspend fun doGalleryInfoAction(info: BaseGalleryInfo) {
             }
         }
         selected == 3 && downloaded -> showMoveDownloadLabel(info)
+        selected == selectItem -> onSelect?.invoke()
     }
 }
 
