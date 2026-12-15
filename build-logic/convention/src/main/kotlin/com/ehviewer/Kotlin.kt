@@ -8,10 +8,8 @@ internal fun KotlinCommonCompilerOptions.configureKotlin(includeKotlinX: Boolean
     progressiveMode = true
     // allWarningsAsErrors = true
     optIn.addAll(
-        "kotlin.ExperimentalStdlibApi",
         "kotlin.concurrent.atomics.ExperimentalAtomicApi",
         "kotlin.contracts.ExperimentalContracts",
-        "kotlin.time.ExperimentalTime",
     )
     if (includeKotlinX) {
         optIn.addAll(
@@ -20,7 +18,7 @@ internal fun KotlinCommonCompilerOptions.configureKotlin(includeKotlinX: Boolean
             "kotlinx.serialization.ExperimentalSerializationApi",
         )
     }
-    freeCompilerArgs.addAll("-Xcollection-literals")
+    freeCompilerArgs.addAll("-Xcollection-literals", "-Xcompanion-blocks-and-extensions")
 }
 
 internal fun KotlinCommonCompilerOptions.configureKotlinCompose() {

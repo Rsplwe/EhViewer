@@ -252,7 +252,6 @@ kotlin {
     compilerOptions {
         optIn.addAll(
             "coil3.annotation.ExperimentalCoilApi",
-            "androidx.paging.ExperimentalPagingApi",
             "me.saket.telephoto.ExperimentalTelephotoApi",
         )
     }
