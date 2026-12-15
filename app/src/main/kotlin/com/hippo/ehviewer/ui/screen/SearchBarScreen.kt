@@ -1,7 +1,6 @@
 package com.hippo.ehviewer.ui.screen
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -126,7 +125,7 @@ fun SearchBarScreen(
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    var mSuggestionList by remember { mutableStateOf(emptyList<Suggestion>()) }
+    var suggestions by remember { mutableStateOf(emptyList<Suggestion>()) }
     val mSearchDatabase = searchDatabase.searchDao()
     val scope = rememberCoroutineScope { Dispatchers.IO }
     val context = LocalContext.current
@@ -178,7 +177,7 @@ fun SearchBarScreen(
     }
 
     suspend fun updateSuggestions() {
-        mSuggestionList = mergedSuggestionFlow().toList()
+        suggestions = mergedSuggestionFlow().toList()
     }
 
     if (expanded) {
@@ -293,9 +292,7 @@ fun SearchBarScreen(
             activeState.Anchor()
             filter?.invoke()
             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                // Workaround for prepending before the first item
-                item {}
-                items(mSuggestionList, key = { it.keyword.hashCode() * 31 + it.canDelete.hashCode() }) {
+                items(suggestions, key = { it.keyword.hashCode() * 31 + it.canDelete.hashCode() }) {
                     ListItem(
                         onClick = { it.onClick() },
                         supportingContent = it.hint.ifNotNullThen { Text(text = it.hint!!) },
