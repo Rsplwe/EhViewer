@@ -1,30 +1,19 @@
 package com.hippo.ehviewer.ui.screen
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldState
@@ -37,16 +26,19 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.AppBarWithSearch
+import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarDefaults.InputField
+import androidx.compose.material3.SearchBarScrollBehavior
+import androidx.compose.material3.SearchBarState
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,14 +48,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.database.dao.SearchDao
 import com.ehviewer.core.database.model.Search
@@ -71,17 +64,17 @@ import com.ehviewer.core.i18n.R
 import com.ehviewer.core.model.TagNamespace
 import com.ehviewer.core.ui.util.ifNotNullThen
 import com.ehviewer.core.ui.util.ifTrueThen
-import com.ehviewer.core.ui.util.thenIf
+import com.ehviewer.core.util.launch
 import com.hippo.ehviewer.EhApplication.Companion.searchDatabase
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.client.EhTagDatabase
 import com.hippo.ehviewer.ui.LocalNavDrawerState
 import com.hippo.ehviewer.ui.destinations.ImageSearchScreenDestination
-import com.hippo.ehviewer.ui.theme.scrim
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.rememberCompositionActiveState
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -105,17 +98,34 @@ abstract class Suggestion {
 suspend fun SearchDao.suggestions(prefix: String, limit: Int) = (if (prefix.isBlank()) list(limit) else rawSuggestions(prefix, limit))
 
 @Composable
-context(_: DialogState, _: DestinationsNavigator)
+fun rememberSearchBarScrollBehavior(): SearchBarScrollBehavior {
+    val enterAlways = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
+    return remember(enterAlways) {
+        object : SearchBarScrollBehavior by enterAlways {
+            override val nestedScrollConnection = object : NestedScrollConnection by enterAlways.nestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset = Offset.Zero
+            }
+        }
+    }
+}
+
+val SearchBarScrollBehavior.overHalf
+    get() = scrollState.scrollOffset < (scrollState.scrollOffsetLimit / 2)
+
+val SearchBarState.toExpand
+    get() = targetValue == SearchBarValue.Expanded
+
+@Composable
+context(_: DialogState, _: DestinationsNavigator, _: CoroutineScope)
 fun SearchBarScreen(
     onApplySearch: (String) -> Unit,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
+    searchBarState: SearchBarState,
     title: String?,
     searchFieldHint: String,
     searchFieldState: TextFieldState = rememberTextFieldState(),
     suggestionProvider: SuggestionProvider? = null,
     localSearch: Boolean = true,
-    searchBarOffsetY: () -> Int = { 0 },
+    scrollBehavior: SearchBarScrollBehavior,
     trailingIcon: @Composable () -> Unit = {},
     filter: @Composable (() -> Unit)? = null,
     floatingActionButton: @Composable () -> Unit = {},
@@ -125,6 +135,7 @@ fun SearchBarScreen(
     val mSearchDatabase = searchDatabase.searchDao()
     val scope = rememberCoroutineScope { Dispatchers.IO }
     val context = LocalContext.current
+    val expanded = searchBarState.currentValue == SearchBarValue.Expanded
 
     class TagSuggestion(
         override val hint: String?,
@@ -184,7 +195,7 @@ fun SearchBarScreen(
     }
 
     fun hideSearchView() {
-        onExpandedChange(false)
+        launch { searchBarState.animateToCollapsed() }
     }
 
     fun onApplySearch() {
@@ -210,77 +221,79 @@ fun SearchBarScreen(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            topBar = {
-                Column {
-                    val scrim = MaterialTheme.colorScheme.background.scrim()
-                    Box(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).fillMaxWidth().background(scrim))
-
-                    // Placeholder, fill immutable SearchBar padding
-                    Spacer(modifier = Modifier.height(SearchBarDefaults.InputFieldHeight + 16.dp))
-                }
-            },
-            floatingActionButton = floatingActionButton,
-            content = content,
-        )
-        // https://issuetracker.google.com/337191298
-        // Workaround for can't exit SearchBar due to refocus in non-touch mode
-        Box(Modifier.size(1.dp).focusable())
+    Box(modifier = Modifier.fillMaxSize()) {
         val activeState = rememberCompositionActiveState()
-        SearchBar(
-            modifier = Modifier.align(Alignment.TopCenter).thenIf(!expanded) { offset { IntOffset(0, searchBarOffsetY()) } }
-                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
-            inputField = {
-                InputField(
-                    state = searchFieldState,
-                    onSearch = {
-                        hideSearchView()
-                        onApplySearch()
-                    },
-                    expanded = expanded,
-                    onExpandedChange = onExpandedChange,
-                    modifier = Modifier.widthIn(max = (maxWidth - SearchBarHorizontalPadding * 2).coerceAtMost(M3SearchBarMaxWidth)).fillMaxWidth(),
-                    placeholder = {
-                        val contentActive by activeState.state
-                        val text = title.takeUnless { expanded || contentActive } ?: searchFieldHint
-                        Text(text, overflow = TextOverflow.Ellipsis, maxLines = 1)
-                    },
-                    leadingIcon = {
-                        if (expanded) {
-                            IconButton(onClick = { hideSearchView() }, shapes = IconButtonDefaults.shapes()) {
-                                Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = null)
-                            }
-                        } else {
-                            val drawerState = LocalNavDrawerState.current
-                            IconButton(onClick = { scope.launch { drawerState.open() } }, shapes = IconButtonDefaults.shapes()) {
-                                Icon(Icons.Default.Menu, contentDescription = null)
-                            }
+        val inputField = @Composable {
+            InputField(
+                textFieldState = searchFieldState,
+                searchBarState = searchBarState,
+                onSearch = {
+                    hideSearchView()
+                    onApplySearch()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = {
+                    val contentActive by activeState.state
+                    val text = title.takeUnless { expanded || contentActive } ?: searchFieldHint
+                    Text(text, overflow = TextOverflow.Ellipsis, maxLines = 1)
+                },
+                leadingIcon = {
+                    if (expanded) {
+                        IconButton(onClick = { hideSearchView() }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = null)
                         }
-                    },
-                    trailingIcon = {
-                        if (expanded) {
-                            AnimatedContent(targetState = searchFieldState.text.isNotEmpty()) { hasText ->
-                                if (hasText) {
-                                    IconButton(onClick = { searchFieldState.clearText() }, shapes = IconButtonDefaults.shapes()) {
-                                        Icon(Icons.Default.Close, contentDescription = null)
-                                    }
-                                } else {
-                                    IconButton(onClick = { navigate(ImageSearchScreenDestination) }, shapes = IconButtonDefaults.shapes()) {
-                                        Icon(Icons.Default.ImageSearch, contentDescription = null)
-                                    }
+                    } else {
+                        val drawerState = LocalNavDrawerState.current
+                        IconButton(onClick = { scope.launch { drawerState.open() } }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(Icons.Default.Menu, contentDescription = null)
+                        }
+                    }
+                },
+                trailingIcon = {
+                    if (expanded) {
+                        AnimatedContent(targetState = searchFieldState.text.isNotEmpty()) { hasText ->
+                            if (hasText) {
+                                IconButton(onClick = { searchFieldState.clearText() }, shapes = IconButtonDefaults.shapes()) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            } else {
+                                IconButton(onClick = { navigate(ImageSearchScreenDestination) }, shapes = IconButtonDefaults.shapes()) {
+                                    Icon(Icons.Default.ImageSearch, contentDescription = null)
                                 }
                             }
-                        } else {
-                            Row {
-                                trailingIcon()
-                            }
                         }
-                    },
+                    } else {
+                        Row {
+                            trailingIcon()
+                        }
+                    }
+                },
+            )
+        }
+        Scaffold(
+            topBar = {
+                AppBarWithSearch(
+                    state = searchBarState,
+                    inputField = inputField,
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    colors = SearchBarDefaults.appBarWithSearchColors(
+                        appBarContainerColor = Color.Transparent,
+                        scrolledAppBarContainerColor = Color.Transparent,
+                    ),
+                    scrollBehavior = scrollBehavior,
                 )
             },
-            expanded = expanded,
-            onExpandedChange = onExpandedChange,
+            floatingActionButton = floatingActionButton,
+            content = { padding ->
+                val layoutDirection = LocalLayoutDirection.current
+                val expandedTop = remember { mutableStateOf(padding.calculateTopPadding()) }
+                expandedTop.value = maxOf(expandedTop.value, padding.calculateTopPadding())
+                content(PaddingValues(start = padding.calculateStartPadding(layoutDirection), top = expandedTop.value, end = padding.calculateEndPadding(layoutDirection), bottom = padding.calculateBottomPadding()))
+            },
+        )
+        ExpandedFullScreenSearchBar(
+            state = searchBarState,
+            inputField = inputField,
         ) {
             activeState.Anchor()
             filter?.invoke()
@@ -334,5 +347,3 @@ fun wrapTagKeyword(keyword: String, translate: Boolean = false): String = run {
 
 private val TagTerminators = charArrayOf('"', '$')
 private val WhitespaceRegex = Regex("\\s+")
-private val SearchBarHorizontalPadding = 16.dp
-private val M3SearchBarMaxWidth = 720.dp

@@ -1,7 +1,6 @@
 package com.hippo.ehviewer.ui.screen
 
 import android.content.Context
-import android.view.ViewConfiguration
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.fork.SwipeToDismissBox
 import androidx.compose.material3.fork.SwipeToDismissBoxState
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -48,15 +48,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -121,7 +116,6 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.ramcosta.composedestinations.spec.Direction
-import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 import moe.tarsin.navigate
@@ -155,15 +149,14 @@ fun AnimatedVisibilityScope.GalleryListScreen(
 ) = Screen(navigator) {
     val searchFieldState = rememberTextFieldState()
     var urlBuilder by viewModel.urlBuilder
-    var searchBarExpanded by rememberSaveable { mutableStateOf(false) }
-    var searchBarOffsetY by remember { mutableIntStateOf(0) }
+    val searchBarState = rememberSearchBarState()
+    val scrollBehavior = rememberSearchBarScrollBehavior()
     var fabExpanded by remember { mutableStateOf(false) }
-    var fabHidden by remember { mutableStateOf(false) }
 
     var category by rememberMutableStateInDataStore("SearchCategory") { EhUtils.ALL_CATEGORY }
     var advancedSearchOption by rememberMutableStateInDataStore("AdvancedSearchOption") { AdvancedSearchOption() }
 
-    DrawerHandle(!searchBarExpanded)
+    DrawerHandle(!searchBarState.toExpand)
 
     LaunchedEffect(urlBuilder) {
         if (urlBuilder.category != EhUtils.NONE) category = urlBuilder.category
@@ -178,7 +171,6 @@ fun AnimatedVisibilityScope.GalleryListScreen(
         searchFieldState.setTextAndPlaceCursorAtEnd(keyword)
     }
 
-    val density = LocalDensity.current
     val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
     val listState = rememberLazyGridState()
     val gridState = rememberLazyStaggeredGridState()
@@ -220,7 +212,6 @@ fun AnimatedVisibilityScope.GalleryListScreen(
                         Settings.recentToplist = keyword
                         urlBuilder = ListUrlBuilder(MODE_TOPLIST, keyword = keyword)
                         data.refresh()
-                        fabHidden = false
                         launch { sheetState.close() }
                     },
                     colors = ListItemDefaults.onDrawerColors(),
@@ -365,7 +356,6 @@ fun AnimatedVisibilityScope.GalleryListScreen(
                                                 language = languageFilter
                                             }
                                             data.refresh()
-                                            fabHidden = false
                                         }
                                         launch { sheetState.close() }
                                     },
@@ -460,11 +450,7 @@ fun AnimatedVisibilityScope.GalleryListScreen(
 
     SearchBarScreen(
         onApplySearch = ::onApplySearch,
-        expanded = searchBarExpanded,
-        onExpandedChange = {
-            searchBarExpanded = it
-            fabHidden = it
-        },
+        searchBarState = searchBarState,
         title = suitableTitle,
         searchFieldHint = searchBarHint,
         searchFieldState = searchFieldState,
@@ -476,7 +462,7 @@ fun AnimatedVisibilityScope.GalleryListScreen(
             }.orEmpty()
         },
         localSearch = false,
-        searchBarOffsetY = { searchBarOffsetY },
+        scrollBehavior = scrollBehavior,
         trailingIcon = {
             val sheetState = LocalSideSheetState.current
             IconButton(onClick = { launch { sheetState.open() } }, shapes = IconButtonDefaults.shapes()) {
@@ -498,25 +484,9 @@ fun AnimatedVisibilityScope.GalleryListScreen(
         val height by collectListThumbSizeAsState()
         val showPages by Settings.showGalleryPages.collectAsState()
         val showProgress by Settings.showReadingProgress.collectAsState()
-        val searchBarConnection = remember {
-            val slop = ViewConfiguration.get(contextOf<Context>()).scaledTouchSlop
-            val topPaddingPx = with(density) { contentPadding.calculateTopPadding().roundToPx() }
-            object : NestedScrollConnection {
-                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                    val dy = -consumed.y
-                    if (dy >= slop) {
-                        fabHidden = true
-                    } else if (dy <= -slop / 2) {
-                        fabHidden = false
-                    }
-                    searchBarOffsetY = (searchBarOffsetY - dy).roundToInt().coerceIn(-topPaddingPx, 0)
-                    return Offset.Zero // We never consume it
-                }
-            }
-        }
         GalleryList(
             data = data,
-            contentModifier = Modifier.nestedScroll(searchBarConnection),
+            contentModifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = contentPadding,
             listMode = listMode,
             detailListState = listState,
@@ -540,12 +510,11 @@ fun AnimatedVisibilityScope.GalleryListScreen(
                     showProgress = showProgress,
                 )
             },
-            searchBarOffsetY = { searchBarOffsetY },
             onRefresh = {
                 urlBuilder.setRange(0)
                 data.refresh()
             },
-            onLoading = { searchBarOffsetY = 0 },
+            onLoading = { scrollBehavior.scrollState.scrollOffset = 0f },
         )
     }
 
@@ -554,7 +523,7 @@ fun AnimatedVisibilityScope.GalleryListScreen(
     val outOfRange = stringResource(R.string.error_out_of_range)
 
     val hideFab by asyncState(
-        produce = { fabHidden },
+        produce = { scrollBehavior.overHalf || searchBarState.toExpand },
         transform = {
             onEachLatest { hide ->
                 if (!hide) delay(FAB_ANIMATE_TIME.toLong())
