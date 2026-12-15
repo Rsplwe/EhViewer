@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Badge
 import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -27,6 +29,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -84,7 +87,7 @@ fun BoxScope.ReaderAppBars(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showSeekBar && totalPages > 1) {
                 if (previews != null) {
-                    GalleryPreviewRow(isRtl, previews, slider, onSliderValueChange)
+                    GalleryPreviewRow(isRtl, previews, slider, onSliderValueChange, backgroundColor)
                 }
                 ChapterNavigator(
                     isRtl = isRtl,
@@ -105,6 +108,7 @@ private fun GalleryPreviewRow(
     previews: LazyPagingItems<GalleryPreview>,
     slider: IntSliderState,
     onSliderValueChange: (Int) -> Unit,
+    containerColor: Color,
 ) = CompositionLocalProvider(LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
     val page = slider.value - 1
     val state = rememberLazyListState(initialFirstVisibleItemIndex = page)
@@ -128,6 +132,11 @@ private fun GalleryPreviewRow(
                     index,
                     modifier = Modifier.height(previewHeight),
                     onClick = { onSliderValueChange(index + 1) },
+                    label = {
+                        Badge(containerColor = containerColor, contentColor = MaterialTheme.colorScheme.onSurface) {
+                            Text(text = "${it + 1}")
+                        }
+                    },
                 )
             }
         }

@@ -99,6 +99,7 @@ fun EhPreviewItem(
     galleryPreview: GalleryPreview?,
     position: Int,
     modifier: Modifier = Modifier,
+    label: @Composable (Int) -> Unit = { Text(text = "${it + 1}") },
     onClick: () -> Unit,
 ) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
     Box(contentAlignment = Alignment.Center) {
@@ -117,5 +118,5 @@ fun EhPreviewItem(
             )
         }
     }
-    Text(text = "${position + 1}")
+    label(position)
 }
