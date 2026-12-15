@@ -32,6 +32,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -75,7 +77,6 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.fromHtml
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
@@ -107,12 +108,13 @@ import com.hippo.ehviewer.ui.main.GalleryCommentCard
 import com.hippo.ehviewer.ui.main.NavigationIcon
 import com.hippo.ehviewer.ui.openBrowser
 import com.hippo.ehviewer.ui.tools.addBBCodeTextContextMenuItems
+import com.hippo.ehviewer.ui.tools.annotatedString
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitSelectAction
 import com.hippo.ehviewer.ui.tools.normalizeSpan
+import com.hippo.ehviewer.ui.tools.setAnnotatedString
 import com.hippo.ehviewer.ui.tools.showNoButton
 import com.hippo.ehviewer.ui.tools.toBBCode
-import com.hippo.ehviewer.ui.tools.updateSpan
 import com.hippo.ehviewer.util.ReadableTime
 import com.hippo.ehviewer.util.addTextToClipboard
 import com.hippo.ehviewer.util.displayString
@@ -183,8 +185,7 @@ fun AnimatedVisibilityScope.GalleryCommentsScreen(gid: Long, navigator: Destinat
     val animationProgress by animateFloatMergePredictiveBackAsState(enable = commenting) { commenting = false }
 
     val galleryDetail = remember { detailCache[gid]!! }
-    val userCommentBackField = remember { mutableStateOf(TextFieldValue()) }
-    var userComment by userCommentBackField
+    val userComment = remember { TextFieldState() }
     var commentId by remember { mutableLongStateOf(-1) }
     var comments by remember(galleryDetail) { mutableStateOf(galleryDetail.comments) }
     LaunchedEffect(comments) {
@@ -224,7 +225,7 @@ fun AnimatedVisibilityScope.GalleryCommentsScreen(gid: Long, navigator: Destinat
             EhEngine.commentGallery(url, bbcode, commentId)
         }.onSuccess {
             val msg = if (commentId != -1L) editCommentSuccess else commentSuccess
-            userComment = TextFieldValue()
+            withUIContext { userComment.clearText() }
             commentId = -1L
             comments = it
             snackbar(msg)
@@ -281,7 +282,7 @@ fun AnimatedVisibilityScope.GalleryCommentsScreen(gid: Long, navigator: Destinat
                     onClick = {
                         if (commentId != -1L) {
                             commentId = -1L
-                            userComment = TextFieldValue()
+                            userComment.clearText()
                         }
                         commenting = true
                     },
@@ -374,7 +375,7 @@ fun AnimatedVisibilityScope.GalleryCommentsScreen(gid: Long, navigator: Destinat
                         }
                         if (comment.editable) {
                             onSelect(editComment) {
-                                userComment = TextFieldValue(AnnotatedString.fromHtml(comment.comment))
+                                userComment.setAnnotatedString(AnnotatedString.fromHtml(comment.comment))
                                 commentId = comment.id
                                 commenting = true
                             }
@@ -479,11 +480,8 @@ fun AnimatedVisibilityScope.GalleryCommentsScreen(gid: Long, navigator: Destinat
                 ) {
                     val color = MaterialTheme.colorScheme.onPrimaryContainer
                     BasicTextField(
-                        value = userComment,
-                        onValueChange = { textFieldValue ->
-                            userComment = textFieldValue.updateSpan(userComment)
-                        },
-                        modifier = Modifier.weight(1f).padding(keylineMargin).addBBCodeTextContextMenuItems(userCommentBackField),
+                        state = userComment,
+                        modifier = Modifier.weight(1f).padding(keylineMargin).addBBCodeTextContextMenuItems(userComment),
                         textStyle = MaterialTheme.typography.bodyLarge.merge(color = color),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     )

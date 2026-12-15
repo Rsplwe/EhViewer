@@ -6,83 +6,31 @@ import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.input.ExpandPolicy
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.getSelectedText
-import androidx.compose.ui.text.input.getTextAfterSelection
-import androidx.compose.ui.text.input.getTextBeforeSelection
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
 import com.ehviewer.core.i18n.R
-import com.ehviewer.core.util.unreachable
 import com.hippo.ehviewer.util.toRangeSet
-import io.github.petertrr.diffutils.diffInline
-import io.github.petertrr.diffutils.patch.DeleteDelta
-import io.github.petertrr.diffutils.patch.InsertDelta
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import moe.tarsin.string
 
-fun TextFieldValue.updateSpan(origin: TextFieldValue): TextFieldValue {
-    val oriSpan = origin.annotatedString.spanStyles
-    val annoStr = origin.annotatedString
-    val len = origin.text.length
-    if (oriSpan.isEmpty()) {
-        // User have no spanned comment, just update
-        return this
-    }
-    // Hacky: BasicTextField would clear text spans
-    val diff = diffInline(origin.text, text).deltas
-    if (diff.isNotEmpty()) {
-        if (diff.size == 1) {
-            val str = when (val delta = diff.first()) {
-                is DeleteDelta -> {
-                    val pos = delta.source.position
-                    val toIns = delta.source.lines.first()
-                    val end = pos + toIns.length // Exclusive
-                    buildAnnotatedString {
-                        append(annoStr.subSequence(0, pos))
-                        append(annoStr.subSequence(end, len))
-                    }
-                }
-                is InsertDelta -> {
-                    val pos = delta.source.position
-                    val toIns = delta.target.lines.first()
-                    buildAnnotatedString {
-                        append(annoStr.subSequence(0, pos))
-                        append(toIns)
-                        append(annoStr.subSequence(pos, len))
-                    }
-                }
-                else -> unreachable()
-            }
-            // Update span range for updated comment
-            return copy(annotatedString = str)
-        } else {
-            // Cannot handle diff, override directly
-            return this
-        }
-    } else {
-        // Raw Text not changed, copy annotatedString
-        return copy(
-            annotatedString = origin.annotatedString,
-        )
-    }
+val TextFieldState.annotatedString
+    get() = AnnotatedString(text.toString(), textStyles.getSpanStyles(TextRange(0, text.length)))
+
+fun TextFieldState.setAnnotatedString(annotatedString: AnnotatedString) = edit {
+    replace(0, length, annotatedString.text)
+    annotatedString.spanStyles.forEach { (item, start, end, _) -> addStyle(item, TextRange(start, end), ExpandPolicy.AtEnd) }
+    placeCursorAtEnd()
 }
 
 inline fun List<AnnotatedString.Range<SpanStyle>>.filterMerged(singleSpan: SpanStyle, predicate: (SpanStyle) -> Boolean) = filter {
-    predicate(it.item) && it.start != it.end
+    predicate(it.item)
 }.map { it.start..<it.end }.toRangeSet().map {
     AnnotatedString.Range(singleSpan, it.start, it.endInclusive + 1)
 }
@@ -134,74 +82,52 @@ fun AnnotatedString.toBBCode() = buildString {
     }
 }
 
-@Composable
 context(_: Context)
-fun Modifier.addBBCodeTextContextMenuItems(textFieldValue: MutableState<TextFieldValue>): Modifier {
-    var tfv by textFieldValue
-    val coroutineScope = rememberCoroutineScope()
-    return appendTextContextMenuComponents {
-        if (tfv.selection.collapsed) return@appendTextContextMenuComponents
-        BBCodeFormat.entries.forEach { item ->
-            item(key = item, label = string(item.id)) {
-                val capturedTfv = tfv
-                val start = capturedTfv.selection.min
-                val end = capturedTfv.selection.max
-                val annotatedString = buildAnnotatedString {
-                    val len = capturedTfv.text.length
-                    fun addStyle(style: SpanStyle) {
-                        append(capturedTfv.annotatedString)
-                        addStyle(style, start, end)
-                    }
-                    fun addTextDecoration(decoration: TextDecoration) {
-                        append(capturedTfv.getTextBeforeSelection(len))
-                        val ans = capturedTfv.getSelectedText()
-                        val spans = ans.spanStyles.filter {
-                            it.item.textDecoration == null || it.item.textDecoration == decoration
-                        }
-                        withStyle(SpanStyle(textDecoration = decoration)) {
-                            append(AnnotatedString(ans.text, spans))
-                        }
-                        append(capturedTfv.getTextAfterSelection(len))
-                    }
-                    when (item) {
-                        BBCodeFormat.Bold -> addStyle(SpanStyle(fontWeight = FontWeight.Bold))
-                        BBCodeFormat.Italic -> addStyle(SpanStyle(fontStyle = FontStyle.Italic))
-                        BBCodeFormat.Underline -> addTextDecoration(TextDecoration.Underline)
-                        BBCodeFormat.Strikethrough -> addTextDecoration(TextDecoration.LineThrough)
-                        BBCodeFormat.Url -> append(capturedTfv.annotatedString)
-                        BBCodeFormat.Clear -> {
-                            append(capturedTfv.getTextBeforeSelection(len))
-                            append(capturedTfv.getSelectedText().text)
-                            append(capturedTfv.getTextAfterSelection(len))
+fun Modifier.addBBCodeTextContextMenuItems(state: TextFieldState): Modifier = appendTextContextMenuComponents {
+    if (state.selection.collapsed) return@appendTextContextMenuComponents
+    BBCodeFormat.entries.forEach { item ->
+        item(key = item, label = string(item.id)) {
+            state.edit {
+                val range = selection
+                fun restyle(decoration: TextDecoration?) {
+                    getSpanStyles(range).forEach { style ->
+                        val styleDecoration = style.spanStyle.textDecoration
+                        if (decoration != null && (styleDecoration == null || styleDecoration == decoration)) return@forEach
+                        val styleRange = style.textRange
+                        when {
+                            styleRange.start >= range.min && styleRange.end <= range.max -> removeStyle(style)
+                            styleRange.start < range.min && styleRange.end > range.max -> {
+                                style.textRange = TextRange(styleRange.start, range.min)
+                                addStyle(style.spanStyle, TextRange(range.max, styleRange.end), style.expandPolicy)
+                            }
+                            styleRange.start < range.min -> style.textRange = TextRange(styleRange.start, range.min)
+                            else -> style.textRange = TextRange(range.max, styleRange.end)
                         }
                     }
+                    if (decoration != null) addStyle(SpanStyle(textDecoration = decoration), range, ExpandPolicy.AtEnd)
                 }
-                tfv = TextFieldValue(
-                    annotatedString = buildAnnotatedString {
-                        append(annotatedString)
-                        // Hacky: Trigger recomposition to hide text toolbar
-                        append(Char.MIN_VALUE)
-                    },
-                    selection = TextRange(end),
-                )
-                coroutineScope.launch {
-                    // Hacky: Let TextField recompose first
-                    delay(100)
-                    tfv = tfv.copy(annotatedString = annotatedString)
+                when (item) {
+                    BBCodeFormat.Bold -> addStyle(SpanStyle(fontWeight = FontWeight.Bold), range, ExpandPolicy.AtEnd)
+                    BBCodeFormat.Italic -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), range, ExpandPolicy.AtEnd)
+                    BBCodeFormat.Underline -> restyle(TextDecoration.Underline)
+                    BBCodeFormat.Strikethrough -> restyle(TextDecoration.LineThrough)
+                    BBCodeFormat.Url -> Unit
+                    BBCodeFormat.Clear -> restyle(null)
                 }
-                close()
+                selection = TextRange(range.max)
             }
+            close()
         }
-    }.filterTextContextMenuComponents {
-        when (it.key) {
-            TextContextMenuKeys.CutKey,
-            TextContextMenuKeys.CopyKey,
-            TextContextMenuKeys.PasteKey,
-            TextContextMenuKeys.SelectAllKey,
-            is BBCodeFormat,
-            -> true
-            else -> false
-        }
+    }
+}.filterTextContextMenuComponents {
+    when (it.key) {
+        TextContextMenuKeys.CutKey,
+        TextContextMenuKeys.CopyKey,
+        TextContextMenuKeys.PasteKey,
+        TextContextMenuKeys.SelectAllKey,
+        is BBCodeFormat,
+        -> true
+        else -> false
     }
 }
 
