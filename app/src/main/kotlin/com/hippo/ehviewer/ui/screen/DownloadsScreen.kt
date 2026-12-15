@@ -4,9 +4,8 @@ import android.content.Context
 import android.view.ViewConfiguration
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +44,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -53,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -76,7 +75,6 @@ import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -332,28 +330,24 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
         ) {
             item {
                 ListItem(
-                    modifier = Modifier.clip(CardDefaults.shape).clickable {
+                    selected = filterState.label == "",
+                    onClick = {
                         switchLabel("")
                         closeSheet()
                     },
-                    shadowElevation = 1.dp,
-                    headlineContent = {
-                        Text("$allName [$totalCount]")
-                    },
-                    colors = listItemOnDrawerColor(filterState.label == ""),
+                    colors = ListItemDefaults.onDrawerColors(),
+                    content = { Text("$allName [$totalCount]") },
                 )
             }
             item {
                 ListItem(
-                    modifier = Modifier.clip(CardDefaults.shape).clickable {
+                    selected = filterState.label == null,
+                    onClick = {
                         switchLabel(null)
                         closeSheet()
                     },
-                    shadowElevation = 1.dp,
-                    headlineContent = {
-                        Text("$emptyLabelName [${downloadsCount.getOrDefault(null, 0)}]")
-                    },
-                    colors = listItemOnDrawerColor(filterState.label == null),
+                    colors = ListItemDefaults.onDrawerColors(),
+                    content = { Text("$emptyLabelName [${downloadsCount.getOrDefault(null, 0)}]") },
                 )
             }
 
@@ -364,7 +358,7 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                     reorderableLabelState,
                     id,
                     enabled = editEnable,
-                ) { isDragging ->
+                ) {
                     // Not using rememberSwipeToDismissBoxState to prevent LazyColumn from reusing it
                     // SQLite may reuse ROWIDs from previously deleted rows so they'll have the same key
                     val dismissState = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold) }
@@ -389,23 +383,12 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                             }
                         },
                     ) {
-                        val elevation by animateDpAsState(
-                            if (isDragging) {
-                                8.dp // md.sys.elevation.level4
-                            } else {
-                                1.dp // md.sys.elevation.level1
-                            },
-                            label = "elevation",
-                        )
+                        val interactionSource = remember { MutableInteractionSource() }
                         ListItem(
-                            modifier = Modifier.clip(CardDefaults.shape).clickable {
+                            selected = filterState.label == item,
+                            onClick = {
                                 switchLabel(item)
                                 closeSheet()
-                            },
-                            shadowElevation = elevation,
-                            headlineContent = {
-                                val name = if (filterMode == DownloadsFilterMode.ARTIST) getTranslation(label) else label
-                                Text("$name [${downloadsCount.getOrDefault(item, 0)}]")
                             },
                             trailingContent = editEnable.ifTrueThen {
                                 Row {
@@ -433,6 +416,7 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                                         onClick = {},
                                         shapes = IconButtonDefaults.shapes(),
                                         modifier = Modifier.draggableHandle(
+                                            interactionSource = interactionSource,
                                             onDragStarted = {
                                                 hapticFeedback.performHapticFeedback(HapticFeedbackType.START)
                                                 fromIndex = index
@@ -455,7 +439,12 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                                     }
                                 }
                             },
-                            colors = listItemOnDrawerColor(filterState.label == item),
+                            colors = ListItemDefaults.onDrawerColors(),
+                            interactionSource = interactionSource,
+                            content = {
+                                val name = if (filterMode == DownloadsFilterMode.ARTIST) getTranslation(label) else label
+                                Text("$name [${downloadsCount.getOrDefault(item, 0)}]")
+                            },
                         )
                     }
                 }

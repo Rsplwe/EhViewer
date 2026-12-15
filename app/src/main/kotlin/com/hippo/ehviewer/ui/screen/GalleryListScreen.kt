@@ -4,8 +4,7 @@ import android.content.Context
 import android.view.ViewConfiguration
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -29,11 +28,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -53,7 +52,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -216,14 +214,16 @@ fun AnimatedVisibilityScope.GalleryListScreen(
             )
             toplists.forEach { (name, keyword) ->
                 ListItem(
-                    modifier = Modifier.padding(horizontal = 4.dp).clip(CardDefaults.shape).clickable {
+                    selected = urlBuilder.keyword == keyword,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    onClick = {
                         Settings.recentToplist = keyword
                         urlBuilder = ListUrlBuilder(MODE_TOPLIST, keyword = keyword)
                         data.refresh()
                         fabHidden = false
                         launch { sheetState.close() }
                     },
-                    colors = listItemOnDrawerColor(urlBuilder.keyword == keyword),
+                    colors = ListItemDefaults.onDrawerColors(),
                     content = { Text(text = name) },
                 )
             }
@@ -326,7 +326,7 @@ fun AnimatedVisibilityScope.GalleryListScreen(
                         ReorderableItem(
                             reorderableLazyListState,
                             item.id!!,
-                        ) { isDragging ->
+                        ) {
                             // Not using rememberSwipeToDismissBoxState to prevent LazyColumn from reusing it
                             // SQLite may reuse ROWIDs from previously deleted rows so they'll have the same key
                             val dismissState = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold) }
@@ -352,16 +352,9 @@ fun AnimatedVisibilityScope.GalleryListScreen(
                                     }
                                 },
                             ) {
-                                val elevation by animateDpAsState(
-                                    if (isDragging) {
-                                        8.dp // md.sys.elevation.level4
-                                    } else {
-                                        1.dp // md.sys.elevation.level1
-                                    },
-                                    label = "elevation",
-                                )
+                                val interactionSource = remember { MutableInteractionSource() }
                                 ListItem(
-                                    modifier = Modifier.clip(CardDefaults.shape).clickable {
+                                    onClick = {
                                         if (urlBuilder.mode == MODE_WHATS_HOT) {
                                             val builder = ListUrlBuilder(item).apply {
                                                 language = languageFilter
@@ -376,15 +369,12 @@ fun AnimatedVisibilityScope.GalleryListScreen(
                                         }
                                         launch { sheetState.close() }
                                     },
-                                    shadowElevation = elevation,
-                                    headlineContent = {
-                                        Text(text = item.name)
-                                    },
                                     trailingContent = {
                                         IconButton(
                                             onClick = {},
                                             shapes = IconButtonDefaults.shapes(),
                                             modifier = Modifier.draggableHandle(
+                                                interactionSource = interactionSource,
                                                 onDragStarted = {
                                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.START)
                                                     fromIndex = index
@@ -406,7 +396,9 @@ fun AnimatedVisibilityScope.GalleryListScreen(
                                             Icon(imageVector = Icons.Default.Reorder, contentDescription = null)
                                         }
                                     },
-                                    colors = listItemOnDrawerColor(false),
+                                    colors = ListItemDefaults.onDrawerColors(),
+                                    interactionSource = interactionSource,
+                                    content = { Text(text = item.name) },
                                 )
                             }
                         }
