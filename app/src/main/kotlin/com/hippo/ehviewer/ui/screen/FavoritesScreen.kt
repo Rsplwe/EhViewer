@@ -64,7 +64,6 @@ import com.ehviewer.core.ui.icons.filled.GoTo
 import com.ehviewer.core.ui.icons.filled.Magnet
 import com.ehviewer.core.ui.util.asyncState
 import com.ehviewer.core.ui.util.takeAndClear
-import com.ehviewer.core.ui.util.thenIf
 import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.mapToLongArray
 import com.ehviewer.core.util.onEachLatest
@@ -101,7 +100,6 @@ fun AnimatedVisibilityScope.FavouritesScreen(navigator: DestinationsNavigator, v
     // Immutables
     val localFavName = stringResource(R.string.local_favorites)
     val cloudFavName = stringResource(R.string.cloud_favorites)
-    val animateItems by Settings.animateItems.collectAsState()
     val hasSignedIn by Settings.hasSignedIn.collectAsState()
 
     // Meta State
@@ -231,7 +229,7 @@ fun AnimatedVisibilityScope.FavouritesScreen(navigator: DestinationsNavigator, v
                 val checked = info.gid in checkedInfoMap
                 CheckableItem(
                     checked = checked,
-                    modifier = Modifier.thenIf(animateItems) { animateItem() },
+                    modifier = Modifier.animateItem(),
                 ) { interactionSource ->
                     GalleryInfoListItem(
                         onClick = {
@@ -261,7 +259,7 @@ fun AnimatedVisibilityScope.FavouritesScreen(navigator: DestinationsNavigator, v
                 val checked = info.gid in checkedInfoMap
                 CheckableItem(
                     checked = checked,
-                    modifier = Modifier.thenIf(animateItems) { animateItem() },
+                    modifier = Modifier.animateItem(),
                 ) { interactionSource ->
                     GalleryInfoGridItem(
                         onClick = {

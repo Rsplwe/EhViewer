@@ -221,11 +221,6 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                 state = Settings.preloadThumbAggressively.asMutableState(),
             )
             SwitchPreference(
-                title = stringResource(id = R.string.animate_items),
-                summary = stringResource(id = R.string.animate_items_summary),
-                state = Settings.animateItems.asMutableState(),
-            )
-            SwitchPreference(
                 title = stringResource(id = R.string.desktop_site),
                 summary = stringResource(id = R.string.desktop_site_summary),
                 state = Settings.desktopSite.asMutableState(),

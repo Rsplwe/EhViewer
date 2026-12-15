@@ -103,7 +103,6 @@ import com.ehviewer.core.ui.util.ifTrueThen
 import com.ehviewer.core.ui.util.rememberHapticFeedback
 import com.ehviewer.core.ui.util.rememberInVM
 import com.ehviewer.core.ui.util.takeAndClear
-import com.ehviewer.core.ui.util.thenIf
 import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.launchIO
 import com.ehviewer.core.util.mapToLongArray
@@ -153,7 +152,6 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
     var isLoading by rememberSaveable { mutableStateOf(true) }
     var searchBarExpanded by rememberSaveable { mutableStateOf(false) }
     var searchBarOffsetY by remember { mutableIntStateOf(0) }
-    val animateItems by Settings.animateItems.collectAsState()
 
     var fabExpanded by remember { mutableStateOf(false) }
     var fabHidden by remember { mutableStateOf(false) }
@@ -366,7 +364,6 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                     reorderableLabelState,
                     id,
                     enabled = editEnable,
-                    animateItemModifier = Modifier.thenIf(animateItems) { animateItem() },
                 ) { isDragging ->
                     // Not using rememberSwipeToDismissBoxState to prevent LazyColumn from reusing it
                     // SQLite may reuse ROWIDs from previously deleted rows so they'll have the same key
@@ -595,7 +592,7 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                             onClick = ::onItemClick.partially1(info),
                             onLongClick = { navigate(info.galleryInfo.asDst()) },
                             info = info,
-                            modifier = Modifier.thenIf(animateItems) { animateItem() },
+                            modifier = Modifier.animateItem(),
                             showLanguage = false,
                             showProgress = showProgress,
                         )
@@ -611,7 +608,7 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                         val checked = info.gid in checkedInfoMap
                         CheckableItem(
                             checked = checked,
-                            modifier = Modifier.thenIf(animateItems) { animateItem() },
+                            modifier = Modifier.animateItem(),
                         ) { interactionSource ->
                             DownloadCard(
                                 onClick = {

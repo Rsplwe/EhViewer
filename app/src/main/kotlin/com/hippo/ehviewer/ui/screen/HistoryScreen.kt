@@ -48,7 +48,6 @@ import com.ehviewer.core.ui.icons.EhIcons
 import com.ehviewer.core.ui.icons.big.History
 import com.ehviewer.core.ui.util.Await
 import com.ehviewer.core.ui.util.rememberInVM
-import com.ehviewer.core.ui.util.thenIf
 import com.ehviewer.core.util.launch
 import com.hippo.ehviewer.EhDB
 import com.hippo.ehviewer.Settings
@@ -72,7 +71,6 @@ import moe.tarsin.navigate
 fun AnimatedVisibilityScope.HistoryScreen(navigator: DestinationsNavigator) = Screen(navigator) {
     val title = stringResource(id = R.string.history)
     val hint = stringResource(R.string.search_bar_hint, title)
-    val animateItems by Settings.animateItems.collectAsState()
 
     var searchBarExpanded by rememberSaveable { mutableStateOf(false) }
     var searchBarOffsetY by remember { mutableIntStateOf(0) }
@@ -153,7 +151,7 @@ fun AnimatedVisibilityScope.HistoryScreen(navigator: DestinationsNavigator) = Sc
                     SwipeToDismissBox(
                         state = dismissState,
                         backgroundContent = {},
-                        modifier = Modifier.thenIf(animateItems) { animateItem() },
+                        modifier = Modifier.animateItem(),
                         enableDismissFromStartToEnd = false,
                         onDismiss = { EhDB.deleteHistoryInfo(info) },
                     ) {
