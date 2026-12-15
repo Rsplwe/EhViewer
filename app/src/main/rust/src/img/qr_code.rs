@@ -2,6 +2,7 @@ use super::core::ImageConsumer;
 use crate::img::core::CustomPixel;
 use anyhow::Result;
 use image::{GrayImage, ImageBuffer};
+use rxing::DecodeHintValue::AlsoInverted;
 use rxing::common::HybridBinarizer;
 use rxing::qrcode::detector::FinderPatternFinder;
 use rxing::{BinaryBitmap, DecodeHints, Luma8LuminanceSource, Point};
@@ -22,7 +23,8 @@ impl ImageConsumer<bool> for QrCode {
     fn apply<P: CustomPixel>(self, image: &ImageBuffer<P, &[P::Subpixel]>) -> Result<bool> {
         let source = image_buffer_to_luma8(image)?;
         let image = BinaryBitmap::new(HybridBinarizer::new(source));
-        match FinderPatternFinder::new(image.get_black_matrix()).find(&DecodeHints::default()) {
+        let hint = DecodeHints::default().with(AlsoInverted(true));
+        match FinderPatternFinder::new(image.get_black_matrix()).find(&hint) {
             Ok(info) => {
                 // Check if the region is squarish
                 let top_left = Point::from(info.getTopLeft());
