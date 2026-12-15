@@ -16,7 +16,6 @@ import com.hippo.ehviewer.util.OSUtils
 import com.hippo.ehviewer.util.detectAds
 import com.hippo.ehviewer.util.displayString
 import java.util.concurrent.locks.ReentrantReadWriteLock
-import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.read
 import kotlin.concurrent.write
 import kotlinx.coroutines.CancellationException
@@ -76,7 +75,8 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
         pages.forEach(Page::reset)
     }
 
-    private val prevIndex = AtomicInt(-1)
+    private var prevAnchor = -1
+    private var forward = true
 
     fun retryPage(index: Int, orgImg: Boolean = false) {
         notifyPageWait(index)
@@ -127,13 +127,16 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
         FileUtils.sanitizeFilename("$title - ${index + 1}.${it.lowercase()}")
     }
 
-    fun request(index: Int) {
-        val prefetchRange = if (index >= prevIndex.load()) {
+    fun request(index: Int, anchor: Int = index) {
+        if (prevAnchor != anchor) {
+            forward = anchor > prevAnchor
+            prevAnchor = anchor
+        }
+        val prefetchRange = if (forward) {
             index + 1..(index + prefetchPageCount).coerceAtMost(size - 1)
         } else {
             index - 1 downTo (index - prefetchPageCount).coerceAtLeast(0)
         }
-        prevIndex.store(index)
         val image = lock.read { cache[index] }
         if (image != null) {
             notifyPageSucceed(index, image, false)
@@ -151,7 +154,7 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
         }
         val start = if (prefetchRange.step > 0) prefetchRange.first else prefetchRange.last
         val end = if (prefetchRange.step > 0) prefetchRange.last else prefetchRange.first
-        prefetchPages(pagesAbsent, start - 5..end + 5)
+        prefetchPages(pagesAbsent, start - 8..end + 8)
     }
 
     fun cancelRequest(index: Int) {

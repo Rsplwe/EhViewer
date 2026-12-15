@@ -75,6 +75,19 @@ private fun PagerSetting() = Column {
             )
         }
     }
+    val doublePageMode = Settings.doublePageMode.asMutableState()
+    SpinnerChoice(
+        title = stringResource(id = R.string.settings_read_double_page),
+        entries = stringArrayResource(id = com.hippo.ehviewer.R.array.double_page_entries),
+        values = [0, 1, 2],
+        field = doublePageMode,
+    )
+    AnimatedVisibility(visible = doublePageMode.value != 0) {
+        SwitchChoice(
+            title = stringResource(id = R.string.settings_read_double_page_offset),
+            field = Settings.doublePageOffset.asMutableState(),
+        )
+    }
     val scaleType = Settings.imageScaleType.asMutableState()
     SpinnerChoice(
         title = stringResource(id = R.string.pref_image_scale_type),

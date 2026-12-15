@@ -2,12 +2,16 @@ package com.hippo.ehviewer.ui.reader
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerScope
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,10 +28,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.FixedScale
 import androidx.compose.ui.layout.times
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
 import arrow.core.partially1
+import com.ehviewer.core.ui.util.thenIf
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.gallery.Page
@@ -38,6 +45,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.NavigationRegions
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation.NavigationRegion
 import eu.kanade.tachiyomi.ui.reader.viewer.getAction
 import kotlin.contracts.contract
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -55,6 +63,7 @@ import me.saket.telephoto.zoomable.zoomable
 @Composable
 fun PagerViewer(
     pagerState: PagerState,
+    slots: State<List<PageSlot>>,
     isRtl: Boolean,
     isVertical: Boolean,
     pageLoader: PageLoader,
@@ -64,7 +73,6 @@ fun PagerViewer(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val items = pageLoader.pages
     val scaleType by Settings.imageScaleType.collectAsState()
     val landscapeZoom by Settings.landscapeZoom.collectAsState()
     val zoomStart by Settings.zoomStart.collectAsState()
@@ -74,29 +82,31 @@ fun PagerViewer(
             pagerState.layoutInfo.viewportSize.toSize()
         }
     }
+    val key = { index: Int -> slots.value[index].start }
+    val content: @Composable PagerScope.(Int) -> Unit = { index ->
+        PageContainer(
+            slot = slots.value[index],
+            pageLoader = pageLoader,
+            isRtl = isRtl && !isVertical,
+            scaleType = scaleType,
+            landscapeZoom = landscapeZoom,
+            alignment = alignment,
+            layoutSize = layoutSize,
+            navigator = navigator,
+            pagerState = pagerState,
+            onSelectPage = onSelectPage,
+            onMenuRegionClick = onMenuRegionClick,
+            scope = scope,
+        )
+    }
     if (isVertical) {
         VerticalPager(
             state = pagerState,
             modifier = modifier,
             beyondViewportPageCount = 1,
-            key = { it },
-        ) { index ->
-            val page = items[index]
-            PageContainer(
-                page = page,
-                pageLoader = pageLoader,
-                isRtl = false,
-                scaleType = scaleType,
-                landscapeZoom = landscapeZoom,
-                alignment = alignment,
-                layoutSize = layoutSize,
-                navigator = navigator,
-                pagerState = pagerState,
-                onSelectPage = onSelectPage,
-                onMenuRegionClick = onMenuRegionClick,
-                scope = scope,
-            )
-        }
+            key = key,
+            pageContent = content,
+        )
     } else {
         val isRtlLayout = LocalLayoutDirection.current == LayoutDirection.Rtl
         HorizontalPager(
@@ -104,30 +114,15 @@ fun PagerViewer(
             modifier = modifier,
             beyondViewportPageCount = 1,
             reverseLayout = isRtl xor isRtlLayout,
-            key = { it },
-        ) { index ->
-            val page = items[index]
-            PageContainer(
-                page = page,
-                pageLoader = pageLoader,
-                isRtl = isRtl,
-                scaleType = scaleType,
-                landscapeZoom = landscapeZoom,
-                alignment = alignment,
-                layoutSize = layoutSize,
-                navigator = navigator,
-                pagerState = pagerState,
-                onSelectPage = onSelectPage,
-                onMenuRegionClick = onMenuRegionClick,
-                scope = scope,
-            )
-        }
+            key = key,
+            pageContent = content,
+        )
     }
 }
 
 @Composable
 private fun PageContainer(
-    page: Page,
+    slot: PageSlot,
     pageLoader: PageLoader,
     isRtl: Boolean,
     scaleType: Int,
@@ -143,9 +138,15 @@ private fun PageContainer(
     @Suppress("NAME_SHADOWING")
     val isRtl by rememberUpdatedState(isRtl)
     val zoomableState = rememberZoomableState(zoomSpec = PagerZoomSpec)
-    val status = page.statusObserved
-    if (status is PageStatus.Ready && layoutSize != Size.Zero) {
-        val size = status.image.intrinsicSize.toSize()
+    val size = when (slot) {
+        is PageSlot.Single -> slot.page.contentSize
+        is PageSlot.Double -> {
+            val aspect = slot.first.aspect + slot.second.aspect
+            val width = (layoutSize.height * aspect).coerceAtMost(layoutSize.width)
+            Size(width, width / aspect)
+        }
+    }
+    if (size != Size.Zero && layoutSize != Size.Zero) {
         val contentScale = ContentScale.fromPreferences(scaleType, size, layoutSize)
         zoomableState.contentScale = contentScale
         LaunchedEffect(size, contentScale, alignment) {
@@ -170,11 +171,11 @@ private fun PageContainer(
             val contentLocation = ZoomableContentLocation.scaledInsideAndCenterAligned(size)
             zoomableState.setContentLocation(contentLocation)
         }
-        if (landscapeZoom && contentScale == ContentScale.Fit && size.width > size.height) {
+        if (landscapeZoom && slot is PageSlot.Single && contentScale == ContentScale.Fit && size.width > size.height) {
             LaunchedEffect(alignment) {
                 val zoomFraction = snapshotFlow { zoomableState.zoomFraction }.first { it != null }
                 if (zoomFraction == 0f) {
-                    delay(500)
+                    delay(500.milliseconds)
                     val contentSize = with(zoomableState.coordinateSystem) {
                         unscaledContentBounds(false).sizeIn(CoordinateSpace.Viewport)
                     }
@@ -186,7 +187,16 @@ private fun PageContainer(
             }
         }
     }
-    val onLongClick = { _: Offset -> onSelectPage(page) }
+    val onLongClick = { offset: Offset ->
+        val page = when (slot) {
+            is PageSlot.Single -> slot.page
+            is PageSlot.Double -> {
+                val bounds = with(zoomableState.coordinateSystem) { contentBounds(false).rectIn(CoordinateSpace.Viewport) }
+                if ((offset.x < bounds.center.x) != isRtl) slot.first else slot.second
+            }
+        }
+        onSelectPage(page)
+    }
     val onTap: ZoomableState?.(Offset) -> Unit = { offset ->
         scope.launch {
             with(pagerState) {
@@ -224,23 +234,57 @@ private fun PageContainer(
             }
         }
     }
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        PagerItem(
-            page = page,
-            pageLoader = pageLoader,
-            contentScale = ContentScale.Inside,
-            modifier = Modifier.pointerInput(onTap) {
-                detectTapGestures(onLongPress = onLongClick, onTap = onTap.partially1(null))
-            },
-            contentModifier = Modifier.zoomable(
+    Box(
+        modifier = Modifier.fillMaxSize().thenIf(slot is PageSlot.Double) {
+            zoomable(
                 state = zoomableState,
                 onClick = onTap.partially1(zoomableState),
                 onLongClick = onLongClick,
                 onDoubleClick = DoubleTapZoom,
-            ),
-        )
+            )
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        when (slot) {
+            is PageSlot.Single -> PagerItem(
+                page = slot.page,
+                pageLoader = pageLoader,
+                contentScale = ContentScale.Inside,
+                modifier = Modifier.pointerInput(onTap) {
+                    detectTapGestures(onLongPress = onLongClick, onTap = onTap.partially1(null))
+                },
+                contentModifier = Modifier.zoomable(
+                    state = zoomableState,
+                    onClick = onTap.partially1(zoomableState),
+                    onLongClick = onLongClick,
+                    onDoubleClick = DoubleTapZoom,
+                ),
+                anchor = slot.start,
+            )
+            is PageSlot.Double -> Row(modifier = Modifier.requiredSize(with(LocalDensity.current) { size.toDpSize() })) {
+                (if (isRtl) [slot.second, slot.first] else [slot.first, slot.second]).forEach { page ->
+                    val aspect = page.aspect
+                    PagerItem(
+                        page = page,
+                        pageLoader = pageLoader,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.weight(aspect),
+                        contentModifier = Modifier.weight(aspect),
+                        anchor = slot.start,
+                    )
+                }
+            }
+        }
     }
 }
+
+private val Page.contentSize
+    @Composable
+    get() = (statusObserved as? PageStatus.Ready)?.image?.intrinsicSize?.toSize() ?: Size.Zero
+
+private val Page.aspect
+    @Composable
+    get() = with(contentSize) { if (this == Size.Zero) DEFAULT_ASPECT else width / height }
 
 private suspend fun ZoomableState?.panLeft(distance: Float, bounds: Rect): Boolean = if (canPan { it.right - bounds.right }) {
     panBy(Offset(-distance, 0f))

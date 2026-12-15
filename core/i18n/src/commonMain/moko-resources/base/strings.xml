@@ -338,6 +338,11 @@
     <string name="settings_eh_filter_summary">Block gallery or comment by title, uploader, tags and commenter</string>
     <string name="settings_read_volume_page">Use volume keys to turn pages</string>
     <string name="settings_read_reverse_volume">Reverse volume keys</string>
+    <string name="settings_read_double_page">Double-page view</string>
+    <string name="settings_read_double_page_never">Never</string>
+    <string name="settings_read_double_page_always">Always</string>
+    <string name="settings_read_double_page_landscape">In landscape</string>
+    <string name="settings_read_double_page_offset">Show first page alone</string>
     <string name="settings_block_extraneous_ads">[Experimental] Block extraneous ads</string>
     <string name="settings_ads_placeholder">[Optional] Pick placeholder to replace ads</string>
     <string name="settings_download">Download</string>

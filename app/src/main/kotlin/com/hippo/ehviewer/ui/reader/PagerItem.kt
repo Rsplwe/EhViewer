@@ -67,13 +67,14 @@ fun PagerItem(
     contentScale: ContentScale,
     modifier: Modifier = Modifier,
     contentModifier: Modifier = Modifier,
+    anchor: Int = page.index,
 ) {
     LaunchedEffect(Unit) {
-        pageLoader.request(page.index)
+        pageLoader.request(page.index, anchor)
         // In case page loader restart
         page.statusFlow.drop(1).collect {
             if (page.statusFlow.value == PageStatus.Queued) {
-                pageLoader.request(page.index)
+                pageLoader.request(page.index, anchor)
             }
         }
     }
@@ -182,7 +183,7 @@ private fun Image.toPainter() = when (val image = innerImage) {
     else -> unreachable()
 }
 
-private const val DEFAULT_ASPECT = 1 / 1.4125f
+const val DEFAULT_ASPECT = 1 / 1.4125f
 
 private val invertMatrix = ColorMatrix(
     floatArrayOf(

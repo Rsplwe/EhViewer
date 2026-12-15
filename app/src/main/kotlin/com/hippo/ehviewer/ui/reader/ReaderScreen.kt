@@ -227,10 +227,11 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?) {
         }
     }
     val lazyListState = rememberLazyListState(pageLoader.startPage)
-    val pagerState = rememberPagerState(pageLoader.startPage) { pageLoader.size }
-    val sync = rememberSliderPagerDoubleSyncState(lazyListState, pagerState, pageLoader)
-    var appbarVisible by remember { mutableStateOf(false) }
     val isWebtoon by rememberUpdatedState(ReadingModeType.isWebtoon(readingMode))
+    val slots = rememberPagerSlots(pageLoader, isWebtoon)
+    val pagerState = rememberPagerState(slots.value.slotOf(pageLoader.startPage)) { slots.value.size }
+    val sync = rememberSliderPagerDoubleSyncState(lazyListState, pagerState, pageLoader, slots)
+    var appbarVisible by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     Box(
         Modifier.keyEventHandler(
@@ -300,6 +301,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?) {
                 pagerState = pagerState,
                 lazyListState = lazyListState,
                 pageLoader = pageLoader,
+                slots = slots,
                 showNavigationOverlay = showNavigationOverlay,
                 onNavigationModeChange = { showNavigationOverlay = true },
                 onSelectPage = onSelectPage,

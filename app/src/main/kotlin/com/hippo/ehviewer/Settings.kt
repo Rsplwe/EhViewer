@@ -177,6 +177,8 @@ object Settings : DataStorePreferences(null) {
     val readerWebtoonNav = intPref("reader_navigation_mode_webtoon", 0)
     val readerPagerNav = intPref("reader_navigation_mode_pager", 0)
     val readerPagerNavInverted = intPref("reader_tapping_inverted_2", 0)
+    val doublePageMode = intPref("double_page_mode", 0)
+    val doublePageOffset = boolPref("double_page_offset", false)
     val readerWebtoonNavInverted = intPref("reader_tapping_inverted_webtoon_2", 0)
     val webtoonSidePadding = intPref("webtoon_side_padding", 0)
     val navigateToPan = boolPref("navigate_pan", true)

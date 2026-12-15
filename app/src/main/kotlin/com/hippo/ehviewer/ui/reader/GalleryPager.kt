@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,7 @@ fun GalleryPager(
     pagerState: PagerState,
     lazyListState: LazyListState,
     pageLoader: PageLoader,
+    slots: State<List<PageSlot>>,
     showNavigationOverlay: Boolean,
     onNavigationModeChange: () -> Unit,
     onSelectPage: (Page) -> Unit,
@@ -75,6 +77,7 @@ fun GalleryPager(
         }
         PagerViewer(
             pagerState = pagerState,
+            slots = slots,
             isRtl = type == RIGHT_TO_LEFT,
             isVertical = type == VERTICAL,
             pageLoader = pageLoader,
