@@ -212,10 +212,6 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                 state = Settings.downloadOriginImage.asMutableState(),
             )
             SwitchPreference(
-                title = stringResource(id = R.string.settings_download_save_as_cbz),
-                state = Settings.saveAsCbz.asMutableState(),
-            )
-            SwitchPreference(
                 title = stringResource(id = R.string.settings_download_archive_metadata),
                 summary = stringResource(id = R.string.settings_download_archive_metadata_summary),
                 state = Settings.archiveMetadata.asMutableState(),
