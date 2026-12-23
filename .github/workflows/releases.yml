@@ -66,8 +66,7 @@ jobs:
   ios:
     # Uploads to the release created by the other job
     needs: build
-    # Linking needs more memory than the arm64 runners have
-    runs-on: macos-26-intel
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v6

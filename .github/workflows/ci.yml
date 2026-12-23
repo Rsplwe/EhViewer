@@ -102,8 +102,7 @@ jobs:
           path: app/build/outputs/native-debug-symbols/defaultRelease/native-debug-symbols.zip
 
   ios:
-    # Linking needs more memory than the arm64 runners have
-    runs-on: macos-26-intel
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v6
