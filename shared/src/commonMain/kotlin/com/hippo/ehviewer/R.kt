@@ -1,4 +1,4 @@
-@file:Suppress("ktlint:standard:class-naming", "ktlint:standard:property-naming", "ClassName")
+@file:Suppress("ktlint:standard:property-naming")
 
 package com.hippo.ehviewer
 
@@ -11,11 +11,18 @@ import com.ehviewer.core.ui.res.isAdvancedBlendModeSupported
 import com.ehviewer.core.ui.res.stringArrayOf
 import dev.icerock.moko.resources.desc.desc
 
+// Classes named R are dropped when packaging Android libraries, so this has to be an alias
+typealias R = SharedResources
+
 /**
  * Platform independent counterpart of the resources that used to live in `res/values`.
  */
-object R {
-    object array {
+object SharedResources {
+    val array get() = Arrays
+    val color get() = Colors
+    val dimen get() = Dimens
+
+    object Arrays {
         val toplist_entries = stringArrayOf(
             MR.strings.toplist_alltime,
             MR.strings.toplist_pastyear,
@@ -196,7 +203,7 @@ object R {
         val update_frequency_values = intArrayOf(0, 1, 3, 7, 14, 30)
     }
 
-    object color {
+    object Colors {
         val navigation_next = Color(0xCB84E296)
         val navigation_prev = Color(0xCCFF7733)
         val navigation_menu = Color(0xCC95818D)
@@ -205,7 +212,7 @@ object R {
         val reader_background_dark = Color(0xFF202125)
     }
 
-    object dimen {
+    object Dimens {
         val signinscreen_landscape_caption_frame_width = DimenResource(480.dp, television = 640.dp)
         val gallery_detail_card_landscape_width = DimenResource(480.dp, television = 608.dp)
         val keyline_margin = DimenResource(16.dp, sw600 = 24.dp)
