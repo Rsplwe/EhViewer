@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.fetchAndIncrement
+import kotlin.jvm.JvmInline
 
 val NoopTransitionsVisibilityScope = TransitionsVisibilityScope(emptySet())
 
@@ -87,7 +88,9 @@ class SETNodeGenerator {
         return node
     }
 
-    fun dispose(node: SETNode) = tracker.remove(node.contentKey, node)
+    fun dispose(node: SETNode) {
+        if (tracker[node.contentKey] == node) tracker.remove(node.contentKey)
+    }
 
     infix fun connectTo(other: SETNodeGenerator) {
         opposites.add(other)

@@ -20,11 +20,17 @@ kotlin {
                 implementation(libs.ktor.client.okhttp)
             }
         }
+        iosMain {
+            dependencies {
+                api(libs.androidx.sqlite.bundled)
+            }
+        }
     }
 }
 
 dependencies {
     add("kspAndroid", libs.androidx.room.compiler)
+    add("kspIosArm64", libs.androidx.room.compiler)
 }
 
 room {

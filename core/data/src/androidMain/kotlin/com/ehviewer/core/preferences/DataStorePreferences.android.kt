@@ -7,7 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import splitties.init.appCtx
 
-internal actual fun getDataStore(name: String?): DataStore<Preferences> {
+actual fun getDataStore(name: String?): DataStore<Preferences> {
     val context = appCtx
     val actualName = name ?: "${context.packageName}_preferences"
     return PreferenceDataStoreFactory.create(

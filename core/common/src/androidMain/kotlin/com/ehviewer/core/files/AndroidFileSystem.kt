@@ -53,8 +53,8 @@ class AndroidFileSystem(context: Context) : FileSystem() {
 
     override fun copy(source: Path, target: Path) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            source.openFileDescriptor("r").use { src ->
-                target.openFileDescriptor("wt").use { dst ->
+            openFileDescriptor(source, "r").use { src ->
+                openFileDescriptor(target, "wt").use { dst ->
                     try {
                         Os.sendfile(dst.fileDescriptor, src.fileDescriptor, Int64Ref(0), Long.MAX_VALUE)
                         return

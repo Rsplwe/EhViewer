@@ -34,6 +34,15 @@ class MultiplatformLibraryConventionPlugin : Plugin<Project> {
                         withCompilations { it.target is KotlinMultiplatformAndroidLibraryTarget }
                         withJvm()
                     }
+                    group("ios") {
+                        withIos()
+                    }
+                }
+            }
+
+            iosArm64 {
+                compilerOptions {
+                    optIn.addAll("kotlinx.cinterop.BetaInteropApi", "kotlinx.cinterop.ExperimentalForeignApi")
                 }
             }
 

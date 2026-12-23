@@ -2,14 +2,30 @@ package com.ehviewer.core.files
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.core.net.toUri
+import java.io.Closeable
 import kotlinx.io.Sink
 import kotlinx.io.Source
 import kotlinx.io.buffered
 import okio.Path
+import okio.Path.Companion.toOkioPath
 import okio.Path.Companion.toPath
+import splitties.init.appCtx
 
-fun Path.openFileDescriptor(mode: String) = PlatformSystemFileSystem.openFileDescriptor(this, mode)
+actual val filesDir: Path
+    get() = appCtx.filesDir.toOkioPath()
+
+actual val cacheDir: Path
+    get() = appCtx.cacheDir.toOkioPath()
+
+actual class FileDescriptor(private val pfd: ParcelFileDescriptor) : Closeable {
+    actual val fd: Int get() = pfd.fd
+    actual val statSize: Long get() = pfd.statSize
+    actual override fun close() = pfd.close()
+}
+
+actual fun Path.openFileDescriptor(mode: String) = FileDescriptor(PlatformSystemFileSystem.openFileDescriptor(this, mode))
 
 actual inline fun <T> Path.read(f: Source.() -> T) = PlatformSystemFileSystem.rawSource(this).buffered().use(f)
 

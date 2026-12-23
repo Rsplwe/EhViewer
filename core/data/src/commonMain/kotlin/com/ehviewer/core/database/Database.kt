@@ -1,8 +1,10 @@
 package com.ehviewer.core.database
 
 import androidx.room.AutoMigration
+import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 import com.ehviewer.core.database.dao.DownloadArtistDao
 import com.ehviewer.core.database.dao.DownloadDirnameDao
@@ -59,6 +61,7 @@ import com.ehviewer.core.database.model.Search
     ],
 )
 @TypeConverters(FilterModeConverter::class)
+@ConstructedBy(EhDatabaseConstructor::class)
 abstract class EhDatabase : RoomDatabase() {
     abstract fun galleryDao(): GalleryDao
     abstract fun downloadArtistDao(): DownloadArtistDao
@@ -79,6 +82,18 @@ abstract class EhDatabase : RoomDatabase() {
         AutoMigration(from = 1, to = 2),
     ],
 )
+@ConstructedBy(SearchDatabaseConstructor::class)
 abstract class SearchDatabase : RoomDatabase() {
     abstract fun searchDao(): SearchDao
+}
+
+// Room generates the actual implementations
+@Suppress("KotlinNoActualForExpect")
+expect object EhDatabaseConstructor : RoomDatabaseConstructor<EhDatabase> {
+    override fun initialize(): EhDatabase
+}
+
+@Suppress("KotlinNoActualForExpect")
+expect object SearchDatabaseConstructor : RoomDatabaseConstructor<SearchDatabase> {
+    override fun initialize(): SearchDatabase
 }

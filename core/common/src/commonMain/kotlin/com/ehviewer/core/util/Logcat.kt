@@ -1,21 +1,22 @@
 package com.ehviewer.core.util
 
-import logcat.LogPriority
-import logcat.asLog
-import logcat.logcat as logcatImpl
-
-inline fun logcat(tag: String, priority: LogPriority = LogPriority.DEBUG, crossinline message: () -> String) {
-    logcatImpl(tag, priority, message)
+expect enum class LogPriority {
+    VERBOSE,
+    DEBUG,
+    INFO,
+    WARN,
+    ERROR,
+    ASSERT,
 }
 
-inline fun Any.logcat(priority: LogPriority = LogPriority.DEBUG, crossinline message: () -> String) {
-    logcatImpl(priority, message = message)
-}
+expect inline fun logcat(tag: String, priority: LogPriority = LogPriority.DEBUG, crossinline message: () -> String)
+
+expect inline fun Any.logcat(priority: LogPriority = LogPriority.DEBUG, crossinline message: () -> String)
 
 fun logcat(tag: String, throwable: Throwable) {
-    logcatImpl(tag, LogPriority.ERROR) { throwable.asLog() }
+    logcat(tag, LogPriority.ERROR) { throwable.stackTraceToString() }
 }
 
 fun Any.logcat(throwable: Throwable) {
-    logcatImpl(LogPriority.ERROR) { throwable.asLog() }
+    logcat(LogPriority.ERROR) { throwable.stackTraceToString() }
 }

@@ -18,7 +18,7 @@ internal fun KotlinCommonCompilerOptions.configureKotlin(includeKotlinX: Boolean
             "kotlinx.serialization.ExperimentalSerializationApi",
         )
     }
-    freeCompilerArgs.addAll("-Xcollection-literals", "-Xcompanion-blocks-and-extensions")
+    freeCompilerArgs.addAll("-Xcollection-literals", "-Xcompanion-blocks-and-extensions", "-Xexpect-actual-classes")
 }
 
 internal fun KotlinCommonCompilerOptions.configureKotlinCompose() {
