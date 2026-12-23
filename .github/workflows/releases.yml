@@ -62,3 +62,38 @@ jobs:
         with:
           body: Bump Version
           files: release/*
+
+  ios:
+    # Uploads to the release created by the other job
+    needs: build
+    # Linking needs more memory than the arm64 runners have
+    runs-on: macos-26-intel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+
+      - name: Setup Rust
+        run: rustup toolchain install
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      - name: Build
+        env:
+          ORG_GRADLE_PROJECT_release: true
+        run: |
+          ./iosApp/build-ipa.sh
+          mv iosApp/build/EhViewer.ipa EhViewer-${{ github.ref_name }}-ios-unsigned.ipa
+
+      - name: Releases
+        uses: softprops/action-gh-release@v3
+        with:
+          files: EhViewer-${{ github.ref_name }}-ios-unsigned.ipa
