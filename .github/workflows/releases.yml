@@ -5,9 +5,12 @@ on:
     tags:
       - "*"
 
+permissions:
+  contents: write
+
 jobs:
   build:
-    runs-on: skymkmk
+    runs-on: ubuntu-latest
     steps:
       - name: Free disk space
         run: rm -rf $AGENT_TOOLSDIRECTORY
@@ -28,10 +31,7 @@ jobs:
           java-version-file: .java-version
 
       - name: Setup Rust
-        uses: https://github.com/dtolnay/rust-toolchain@stable
-        with:
-          toolchain: nightly-2026-12-14
-          targets: aarch64-linux-android, thumbv7neon-linux-androideabi
+        run: rustup toolchain install && rustup target add thumbv7neon-linux-androideabi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -58,10 +58,7 @@ jobs:
           mv app/build/outputs/native-debug-symbols/defaultRelease/native-debug-symbols.zip  release/EhViewer-${{ github.ref_name }}-default-native-debug-symbols.zip
 
       - name: Releases
-        uses: actions/forgejo-release@v2
+        uses: softprops/action-gh-release@v3
         with:
-          direction: upload
-          url: https://codeberg.org
-          repo: EhViewer/EhViewer
-          release-dir: release
           body: Bump Version
+          files: release/*

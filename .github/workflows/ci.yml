@@ -9,7 +9,7 @@ on:
 
 jobs:
   check:
-    runs-on: skymkmk
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -21,13 +21,10 @@ jobs:
           java-version-file: .java-version
 
       - name: Setup Android SDK
-        uses: https://github.com/android-actions/setup-android@v4
+        uses: android-actions/setup-android@v4
 
       - name: Setup Rust
-        uses: https://github.com/dtolnay/rust-toolchain@stable
-        with:
-          toolchain: nightly-2026-12-14
-          targets: aarch64-linux-android, thumbv7neon-linux-androideabi
+        run: rustup toolchain install && rustup target add thumbv7neon-linux-androideabi
 
       - name: Rustfmt Check
         working-directory: ./app/src/main/rust
@@ -49,7 +46,7 @@ jobs:
         run: ./gradlew spotlessCheck
 
   default:
-    runs-on: skymkmk
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -61,13 +58,10 @@ jobs:
           java-version-file: .java-version
 
       - name: Setup Android SDK
-        uses: https://github.com/android-actions/setup-android@v4
+        uses: android-actions/setup-android@v4
 
       - name: Setup Rust
-        uses: https://github.com/dtolnay/rust-toolchain@stable
-        with:
-          toolchain: nightly-2026-12-14
-          targets: aarch64-linux-android, thumbv7neon-linux-androideabi
+        run: rustup toolchain install && rustup target add thumbv7neon-linux-androideabi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -78,31 +72,31 @@ jobs:
         run: ./gradlew assembleDefaultRelease
 
       - name: Upload ARM64
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v6
         with:
           name: default-arm64-v8a-${{ github.sha }}
           path: app/build/outputs/apk/default/release/app-default-arm64-v8a-release.apk
 
       - name: Upload x86_64
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v6
         with:
           name: default-x86_64-${{ github.sha }}
           path: app/build/outputs/apk/default/release/app-default-x86_64-release.apk
 
       - name: Upload ARM32
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v6
         with:
           name: default-armeabi-v7a-${{ github.sha }}
           path: app/build/outputs/apk/default/release/app-default-armeabi-v7a-release.apk
 
       - name: Upload mapping
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v6
         with:
           name: default-mapping-${{ github.sha }}
           path: app/build/outputs/mapping/defaultRelease/*.txt
 
       - name: Upload native debug symbols
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v6
         with:
           name: default-native-debug-symbols-${{ github.sha }}
           path: app/build/outputs/native-debug-symbols/defaultRelease/native-debug-symbols.zip
