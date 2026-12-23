@@ -24,6 +24,8 @@ use std::slice::{from_raw_parts, from_raw_parts_mut};
 use tl::{ParserOptions, VDom};
 
 thread_local! {
+    // False positive on Android, which CI checks with all features
+    #[allow(clippy::missing_const_for_thread_local)]
     static LAST_ERROR: RefCell<Option<CString>> = const { RefCell::new(None) };
 }
 
