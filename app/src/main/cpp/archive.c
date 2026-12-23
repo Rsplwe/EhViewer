@@ -24,8 +24,8 @@
 #include <pthread.h>
 #include <sys/mman.h>
 
-#include <jni.h>
-#include <android/log.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -273,10 +273,7 @@ static int archive_get_ctx(archive_ctx **ctxptr, int idx) {
     return 0;
 }
 
-JNIEXPORT jint JNICALL
-Java_com_hippo_ehviewer_jni_ArchiveKt_openArchive(JNIEnv *env, jclass thiz, jint fd, jlong size, jboolean sort_entries) {
-    EH_UNUSED(env);
-    EH_UNUSED(thiz);
+int eh_open_archive(int fd, int64_t size, bool sort_entries) {
     archive_ctx *ctx = NULL;
     archiveAddr = mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
     if (archiveAddr == MAP_FAILED) {
@@ -328,14 +325,12 @@ Java_com_hippo_ehviewer_jni_ArchiveKt_openArchive(JNIEnv *env, jclass thiz, jint
     return (int) entryCount;
 }
 
-JNIEXPORT jobject JNICALL
-Java_com_hippo_ehviewer_jni_ArchiveKt_extractToByteBuffer(JNIEnv *env, jclass thiz, jint index) {
-    EH_UNUSED(env);
-    EH_UNUSED(thiz);
+void *eh_extract_to_buffer(int index, int64_t *out_size) {
     entry *entry = &entries[index];
     ssize_t size = entry->size;
+    *out_size = size;
     if (entry->addr) {
-        return (*env)->NewDirectByteBuffer(env, entry->addr, size);
+        return entry->addr;
     } else {
         archive_ctx *ctx = NULL;
         if (!archive_get_ctx(&ctx, entry->index)) {
@@ -343,7 +338,7 @@ Java_com_hippo_ehviewer_jni_ArchiveKt_extractToByteBuffer(JNIEnv *env, jclass th
             ssize_t bytes = archive_read_data(ctx->arc, addr, size);
             ctx->using = 0;
             if (bytes == size) {
-                return (*env)->NewDirectByteBuffer(env, addr, size);
+                return addr;
             } else {
                 if (bytes < 0) {
                     LOGE("%s%s", "Archive read failed: ", archive_error_string(ctx->arc));
@@ -357,10 +352,7 @@ Java_com_hippo_ehviewer_jni_ArchiveKt_extractToByteBuffer(JNIEnv *env, jclass th
     return 0;
 }
 
-JNIEXPORT void JNICALL
-Java_com_hippo_ehviewer_jni_ArchiveKt_closeArchive(JNIEnv *env, jclass thiz) {
-    EH_UNUSED(env);
-    EH_UNUSED(thiz);
+void eh_close_archive(void) {
     if (ctx_pool) {
         for (int i = 0; i < CTX_POOL_SIZE; i++)
             archive_release_ctx(ctx_pool[i]);
@@ -388,23 +380,16 @@ Java_com_hippo_ehviewer_jni_ArchiveKt_closeArchive(JNIEnv *env, jclass thiz) {
     }
 }
 
-JNIEXPORT jboolean JNICALL
-Java_com_hippo_ehviewer_jni_ArchiveKt_needPassword(JNIEnv *env, jclass thiz) {
-    EH_UNUSED(env);
-    EH_UNUSED(thiz);
+bool eh_need_password(void) {
     return need_encrypt;
 }
 
-JNIEXPORT jboolean JNICALL
-Java_com_hippo_ehviewer_jni_ArchiveKt_providePassword(JNIEnv *env, jclass thiz, jstring str) {
-    EH_UNUSED(thiz);
+bool eh_provide_password(const char *str) {
     struct archive_entry *entry;
     archive_ctx *ctx;
-    jboolean ret = true;
-    int len = (*env)->GetStringUTFLength(env, str);
-    passwd = realloc(passwd, len + 1);
-    (*env)->GetStringUTFRegion(env, str, 0, len, passwd);
-    passwd[len] = 0;
+    bool ret = true;
+    free(passwd);
+    passwd = strdup(str);
     ctx = archive_alloc_ctx();
     char tmpBuf[4096];
     while (archive_read_next_header(ctx->arc, &entry) == ARCHIVE_OK) {
@@ -422,18 +407,11 @@ Java_com_hippo_ehviewer_jni_ArchiveKt_providePassword(JNIEnv *env, jclass thiz, 
     return ret;
 }
 
-JNIEXPORT jstring JNICALL
-Java_com_hippo_ehviewer_jni_ArchiveKt_getExtension(JNIEnv *env, jclass thiz, jint index) {
-    EH_UNUSED(env);
-    EH_UNUSED(thiz);
-    const char *ext = strrchr(entries[index].filename, '.') + 1;
-    return (*env)->NewStringUTF(env, ext);
+const char *eh_get_extension(int index) {
+    return strrchr(entries[index].filename, '.') + 1;
 }
 
-JNIEXPORT jboolean JNICALL
-Java_com_hippo_ehviewer_jni_ArchiveKt_extractToFd(JNIEnv *env, jclass thiz, jint index, jint fd) {
-    EH_UNUSED(env);
-    EH_UNUSED(thiz);
+bool eh_extract_to_fd(int index, int fd) {
     index = entries[index].index;
     archive_ctx *ctx = NULL;
     int ret;
@@ -445,33 +423,23 @@ Java_com_hippo_ehviewer_jni_ArchiveKt_extractToFd(JNIEnv *env, jclass thiz, jint
     return ret == ARCHIVE_OK;
 }
 
-JNIEXPORT void JNICALL
-Java_com_hippo_ehviewer_jni_ArchiveKt_releaseByteBuffer(JNIEnv *env, jclass thiz, jobject buffer) {
-    EH_UNUSED(thiz);
-    void *addr = (*env)->GetDirectBufferAddress(env, buffer);
+void eh_release_buffer(void *addr) {
     if (!ADDR_IN_FILE_MAPPING(addr)) {
         release_decode_buffer(addr);
     }
 }
 
-JNIEXPORT void JNICALL
-Java_com_hippo_ehviewer_jni_ArchiveKt_archiveFdBatch(JNIEnv *env, jclass clazz, jintArray fd_batch, jobjectArray names, jint arc_fd, jint size) {
-    EH_UNUSED(clazz);
+void eh_archive_fd_batch(const int *fd_batch, const char *const *names, int arc_fd, int size) {
     struct archive *arc = archive_write_new();
     struct stat st;
     char buff[8192];
-    jint fdBatch[size];
-    (*env)->GetIntArrayRegion(env, fd_batch, 0, size, fdBatch);
     archive_write_set_format_zip(arc);
     archive_write_zip_set_compression_store(arc);
     archive_write_open_fd(arc, arc_fd);
     struct archive_entry *entry = archive_entry_new();
     for (int i = 0; i < size; i++) {
-        int fd = fdBatch[i];
-        jobject name = (*env)->GetObjectArrayElement(env, names, i);
-        const char *cname = (*env)->GetStringUTFChars(env, name, false);
-        archive_entry_set_pathname(entry, cname);
-        (*env)->ReleaseStringUTFChars(env, name, cname);
+        int fd = fd_batch[i];
+        archive_entry_set_pathname(entry, names[i]);
         fstat(fd, &st);
         archive_entry_copy_stat(entry, &st);
         archive_entry_set_perm(entry, 0644);
