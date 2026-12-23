@@ -189,7 +189,9 @@ fun MainScreen() {
         }
     }
 
-    val hasNetwork = remember { isNetworkAvailable }
+    val needSignIn by Settings.needSignIn.collectAsState()
+    // Access to the network may have been granted since the application was started
+    val hasNetwork = remember(needSignIn) { isNetworkAvailable }
     if (!AppConfig.isBenchmark) {
         val noNetwork = stringResource(R.string.no_network)
         LaunchedEffect(Unit) {
@@ -301,7 +303,6 @@ fun MainScreen() {
     val density = LocalDensity.current
     val screenWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
-    val needSignIn by Settings.needSignIn.collectAsState()
     val launchPage by Settings.launchPage.collectAsState()
     CompositionLocalProvider(
         LocalNavDrawerState provides navDrawerState,
