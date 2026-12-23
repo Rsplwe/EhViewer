@@ -12,8 +12,9 @@ private const val MINIMUM_FRAME_DELAY = 20
 private const val DEFAULT_FRAME_DELAY = 100
 
 internal fun isMaybeAnimated(header: ByteArray): Boolean {
-    val text = header.decodeToString(0, HEADER_SIZE.toInt())
-    return text.startsWith("GIF8") || text.startsWith("RIFF") && text.substring(8).startsWith("WEBPVP8X")
+    // Not text, the bytes in between may be anything
+    fun matches(offset: Int, text: String) = text.indices.all { header[offset + it] == text[it].code.toByte() }
+    return matches(0, "GIF8") || matches(0, "RIFF") && matches(8, "WEBPVP8X")
 }
 
 /**
