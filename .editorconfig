@@ -5,3 +5,5 @@ ktlint_code_style = intellij_idea
 ktlint_function_naming_ignore_when_annotated_with = Composable
 ktlint_standard_class-signature = disabled
 ktlint_standard_mixed-condition-operators = disabled
+# Resources are generated as extension properties
+ij_kotlin_packages_to_use_import_on_demand = com.ehviewer.core.i18n.*

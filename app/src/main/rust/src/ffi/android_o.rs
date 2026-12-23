@@ -12,7 +12,7 @@ use jni_fn::jni_fn;
 use libwebp_sys::WebPAnimDecoder;
 use ndk::hardware_buffer::{HardwareBuffer, HardwareBufferUsage};
 
-#[jni_fn("com.hippo.ehviewer.image.ImageKt")]
+#[jni_fn("com.hippo.ehviewer.image.NativeImageKt")]
 pub fn copyBitmapToAHB(mut env: JNIEnv, _: JClass, bm: jobject, ahb: jobject, x: jint, y: jint) {
     let ahb = unsafe { HardwareBuffer::from_jni(env.get_raw(), ahb) };
     jni_throwing(&mut env, |env| {

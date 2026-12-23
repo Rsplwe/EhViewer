@@ -15,7 +15,7 @@ use libwebp_sys::WebPAnimDecoder;
 use ndk::bitmap::{Bitmap, BitmapFormat};
 use std::ptr::{copy_nonoverlapping, slice_from_raw_parts};
 
-#[jni_fn("com.hippo.ehviewer.image.ImageKt")]
+#[jni_fn("com.hippo.ehviewer.image.NativeImageKt")]
 pub fn detectBorder(mut env: JNIEnv, _class: JClass, object: jobject) -> jintArray {
     jni_throwing(&mut env, |env| {
         let slice = use_bitmap_content(env, object, DetectBorder)?;
@@ -25,7 +25,7 @@ pub fn detectBorder(mut env: JNIEnv, _class: JClass, object: jobject) -> jintArr
     })
 }
 
-#[jni_fn("com.hippo.ehviewer.image.ImageKt")]
+#[jni_fn("com.hippo.ehviewer.image.NativeImageKt")]
 pub fn hasQrCode(mut env: JNIEnv, _class: JClass, object: jobject) -> jboolean {
     jni_throwing(&mut env, |env| Ok(use_bitmap_content(env, object, QrCode)? as jboolean))
 }

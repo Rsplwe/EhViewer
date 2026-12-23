@@ -1,0 +1,4 @@
+package = com.hippo.ehviewer.native
+headers = ehviewer.h ehviewer_rust.h
+headerFilter = ehviewer.h ehviewer_rust.h
+linkerOpts = -larchive

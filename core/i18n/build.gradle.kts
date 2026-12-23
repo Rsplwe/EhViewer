@@ -8,6 +8,7 @@ kotlin {
         commonMain {
             dependencies {
                 api(libs.moko.resources)
+                api(libs.moko.resources.compose)
             }
         }
     }
@@ -16,7 +17,12 @@ kotlin {
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
 
+    // Leaves com.ehviewer.core.i18n.R to the shared accessor
+    android {
+        namespace = "com.ehviewer.core.i18n.res"
+    }
+
     multiplatformResources {
-        resourcesPackage = android.namespace
+        resourcesPackage = "com.ehviewer.core.i18n"
     }
 }

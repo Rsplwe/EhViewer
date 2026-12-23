@@ -1,16 +1,10 @@
-import com.mikepenz.aboutlibraries.plugin.DuplicateMode
-import com.mikepenz.aboutlibraries.plugin.DuplicateRule
-import java.util.regex.Pattern
+import com.ehviewer.AppVersion
 
 val isRelease: Boolean
     get() = gradle.startParameter.taskNames.any { it.contains("Release") }
 
 plugins {
     alias(libs.plugins.ehviewer.android.application)
-    alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.aboutlibraries)
-    alias(libs.plugins.aboutlibrariesAndroid)
     alias(libs.plugins.baselineprofile)
 }
 
@@ -39,33 +33,16 @@ android {
         enableV4Signing = true
     }
 
-    val commitSha = providers.exec {
-        commandLine = "git rev-parse --short=7 HEAD".split(' ')
-    }.standardOutput.asText.get().trim()
-
-    val commitTime = providers.exec {
-        commandLine = "git log -1 --format=%ct".split(' ')
-    }.standardOutput.asText.get().trim()
-
-    val repoName = providers.exec {
-        commandLine = "git remote get-url origin".split(' ')
-    }.standardOutput.asText.get().trim().removeSuffix(".git").removePrefix("https://codeberg.org/")
-
     val snapshot = !hasProperty("release")
 
     defaultConfig {
         applicationId = "moe.tarsin.ehviewer"
-        versionCode = 180063
+        versionCode = AppVersion.CODE
         versionName = if (snapshot) {
-            "1.15.0-SNAPSHOT"
+            AppVersion.SNAPSHOT
         } else {
-            "1.14.6"
+            AppVersion.RELEASE
         }
-        buildConfigField("boolean", "SNAPSHOT", "$snapshot")
-        buildConfigField("String", "RAW_VERSION_NAME", "\"$versionName\"")
-        buildConfigField("String", "COMMIT_SHA", "\"$commitSha\"")
-        buildConfigField("long", "COMMIT_TIME", commitTime)
-        buildConfigField("String", "REPO_NAME", "\"$repoName\"")
         ndk {
             if (isRelease) {
                 abiFilters.addAll(supportedAbis)
@@ -164,7 +141,7 @@ android {
         compose = true
     }
 
-    namespace = "com.hippo.ehviewer"
+    namespace = "com.hippo.ehviewer.app"
 }
 
 baselineProfile {
@@ -172,72 +149,7 @@ baselineProfile {
 }
 
 dependencies {
-    implementation(projects.core.data)
-    implementation(projects.core.i18n)
-    implementation(projects.core.ui)
-
-    // https://developer.android.com/jetpack/androidx/releases/activity
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.androidx.biometric)
-    implementation(libs.androidx.browser)
-    implementation(libs.androidx.webkit)
-
-    implementation(libs.compose.destinations.core)
-    ksp(libs.compose.destinations.compiler)
-
-    implementation(libs.compose.preference) {
-        // R8 won't remove it because it adds a content provider
-        exclude(group = "org.jetbrains.compose.components", module = "components-resources")
-    }
-
-    implementation(libs.androidx.core)
-    implementation(libs.androidx.core.splashscreen)
-
-    implementation(libs.androidx.datastore)
-
-    // https://developer.android.com/jetpack/androidx/releases/lifecycle
-    implementation(libs.androidx.lifecycle.process)
-    implementation(libs.androidx.lifecycle.compose)
-
-    // https://developer.android.com/jetpack/androidx/releases/paging
-    implementation(libs.androidx.paging.compose)
-
-    // https://developer.android.com/jetpack/androidx/releases/room
-    implementation(libs.androidx.room.paging)
-
-    implementation(libs.androidx.work.runtime)
-    implementation(libs.material.motion.core)
-    implementation(libs.material.kolor)
-
-    implementation(libs.bundles.splitties)
-
-    // https://square.github.io/okhttp/changelogs/changelog/
-    implementation(platform(libs.okhttp.bom))
-
-    implementation(libs.logcat)
-
-    implementation(libs.aboutlibraries.core)
-    implementation(libs.aboutlibraries.compose.m3)
-    implementation(libs.accompanist.drawable.painter)
-
-    implementation(libs.reorderable)
-
-    implementation(platform(libs.arrow.stack))
-    implementation(libs.bundles.arrow)
-
-    // https://coil-kt.github.io/coil/changelog/
-    implementation(platform(libs.coil.bom))
-    implementation(libs.bundles.coil)
-
-    implementation(libs.telephoto.zoomable)
-
-    implementation(libs.ktor.client.okhttp)
-
-    implementation(libs.bundles.kotlinx.serialization)
-
-    implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.kotlinx.datetime)
+    implementation(projects.shared)
 
     coreLibraryDesugaring(libs.desugar)
 
@@ -245,29 +157,4 @@ dependencies {
     "baselineProfile"(project(":benchmark"))
 
     debugImplementation(libs.compose.ui.tooling)
-    implementation(libs.compose.ui.tooling.preview)
-}
-
-kotlin {
-    compilerOptions {
-        optIn.addAll(
-            "coil3.annotation.ExperimentalCoilApi",
-            "me.saket.telephoto.ExperimentalTelephotoApi",
-        )
-    }
-}
-
-ksp {
-    arg("compose-destinations.codeGenPackageName", "com.hippo.ehviewer.ui")
-}
-
-aboutLibraries {
-    collect {
-        includePlatform = false
-    }
-    library {
-        exclusionPatterns.add(Pattern.compile("org\\.jetbrains\\.(?:compose|androidx)\\..*"))
-        duplicationMode = DuplicateMode.MERGE
-        duplicationRule = DuplicateRule.GROUP
-    }
 }

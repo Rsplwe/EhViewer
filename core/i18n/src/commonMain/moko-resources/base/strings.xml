@@ -640,4 +640,7 @@
     <string name="blocked_image">Blocked image</string>
     <string name="show_blocked_image">Show blocked image</string>
     <!-- Tachiyomi Reader End-->
+    <string name="copy">Copy</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
 </resources>

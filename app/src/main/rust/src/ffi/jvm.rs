@@ -1,6 +1,6 @@
 #![cfg(feature = "jvm")]
 
-use crate::EhError;
+use crate::ffi::marshal::{marshal_inplace, parse_dom};
 use crate::img::webp::{create_decoder, get_image_info, pack_image_info};
 use crate::parser::api::parse_vote_tag;
 use crate::parser::archive::{parse_archive_url, parse_archives, parse_archives_with_funds};
@@ -13,93 +13,92 @@ use crate::parser::list::parse_info_list;
 use crate::parser::profile::{parse_profile, parse_profile_url};
 use crate::parser::torrent::parse_torrent_list;
 use android_logger::Config;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use jni::objects::{JByteBuffer, JClass};
-use jni::sys::{JNI_TRUE, JNI_VERSION_1_6, jboolean, jint, jlong, jobject};
+use jni::sys::{JNI_VERSION_1_6, jboolean, jint, jlong, jobject};
 use jni::{JNIEnv, JavaVM};
 use jni_fn::jni_fn;
 use libwebp_sys::{WebPAnimDecoder, WebPAnimDecoderDelete};
 use log::LevelFilter;
 use serde::Serialize;
 use std::ffi::c_void;
-use std::io::Cursor;
 use std::ptr::slice_from_raw_parts_mut;
-use std::str::from_utf8_unchecked;
 use tl::{ParserOptions, VDom};
 
-#[jni_fn("com.hippo.ehviewer.client.parser.FavoritesParserKt")]
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
 pub fn parseFav(mut env: JNIEnv, _class: JClass, input: JByteBuffer, limit: jint) -> jint {
     parse_marshal_inplace(&mut env, input, limit, |dom, _| parse_fav(dom, dom.parser()))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.HomeParserKt")]
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
 pub fn parseLimit(mut env: JNIEnv, _class: JClass, input: JByteBuffer, limit: jint) -> jint {
     parse_marshal_inplace(&mut env, input, limit, |dom, _| parse_limit(dom, dom.parser()).context("Can't parse Limit"))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.GalleryListParserKt")]
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
 pub fn parseGalleryInfoList(mut env: JNIEnv, _: JClass, buffer: JByteBuffer, limit: jint) -> jint {
     parse_marshal_inplace(&mut env, buffer, limit, |dom, _| parse_info_list(dom, dom.parser()))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.GalleryDetailParser")]
-pub fn nativeParse(mut env: JNIEnv, _: JClass, buffer: JByteBuffer, limit: jint) -> jint {
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
+pub fn parseGalleryDetail(mut env: JNIEnv, _: JClass, buffer: JByteBuffer, limit: jint) -> jint {
     let options = ParserOptions::default().track_ids();
     parse_marshal_inplace_with_options(&mut env, buffer, limit, options, |dom, html| parse_gallery_detail(dom, html).map(|detail| (detail, parse_event_pane(dom, dom.parser()))))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.GalleryDetailParser")]
-pub fn nativeParseComments(mut env: JNIEnv, _: JClass, buffer: JByteBuffer, limit: jint) -> jint {
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
+pub fn parseGalleryComments(mut env: JNIEnv, _: JClass, buffer: JByteBuffer, limit: jint) -> jint {
     let options = ParserOptions::default().track_ids();
     parse_marshal_inplace_with_options(&mut env, buffer, limit, options, |dom, _| parse_comments(dom))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.GalleryDetailParser")]
-pub fn nativeParsePreviews(mut env: JNIEnv, _: JClass, buffer: JByteBuffer, limit: jint) -> jint {
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
+pub fn parseGalleryPreviews(mut env: JNIEnv, _: JClass, buffer: JByteBuffer, limit: jint) -> jint {
     let options = ParserOptions::default().track_ids();
     parse_marshal_inplace_with_options(&mut env, buffer, limit, options, |dom, _| Ok((parse_preview_list(dom, dom.parser())?, parse_pages(dom, dom.parser())?)))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.VoteTagParser")]
-pub fn nativeParse(mut env: JNIEnv, _: JClass, buffer: JByteBuffer, limit: jint) -> jint {
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
+pub fn parseVoteTag(mut env: JNIEnv, _: JClass, buffer: JByteBuffer, limit: jint) -> jint {
     parse_raw_marshal_inplace(&mut env, buffer, limit, parse_vote_tag)
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.EventPaneParser")]
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
 pub fn parseEventPane(mut env: JNIEnv, _class: JClass, input: JByteBuffer, limit: jint) -> jint {
     parse_marshal_inplace(&mut env, input, limit, |dom, _| Ok(parse_event_pane(dom, dom.parser())))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.TorrentParserKt")]
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
 pub fn parseTorrent(mut env: JNIEnv, _class: JClass, buffer: JByteBuffer, limit: jint) -> jint {
     parse_marshal_inplace(&mut env, buffer, limit, |dom, _| parse_torrent_list(dom, dom.parser()))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.UserConfigParser")]
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
 pub fn parseFavCat(mut env: JNIEnv, _class: JClass, buffer: JByteBuffer, limit: jint) -> jint {
     parse_marshal_inplace(&mut env, buffer, limit, |_, body| Ok(parse_fav_cat(body)))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.ArchiveParserKt")]
-pub fn parseArchives(mut env: JNIEnv, _class: JClass, buffer: JByteBuffer, limit: jint, parse_funds: jboolean) -> jint {
-    if parse_funds == JNI_TRUE {
-        parse_marshal_inplace(&mut env, buffer, limit, |dom, html| parse_archives_with_funds(dom, dom.parser(), html))
-    } else {
-        parse_marshal_inplace(&mut env, buffer, limit, |dom, html| parse_archives(dom, dom.parser(), html))
-    }
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
+pub fn parseArchives(mut env: JNIEnv, _class: JClass, buffer: JByteBuffer, limit: jint) -> jint {
+    parse_marshal_inplace(&mut env, buffer, limit, |dom, html| parse_archives(dom, dom.parser(), html))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.ArchiveParserKt")]
-pub fn parseArchiveUrl(mut env: JNIEnv, _class: JClass, buffer: JByteBuffer, limit: jint) -> jint {
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
+pub fn parseArchivesWithFunds(mut env: JNIEnv, _class: JClass, buffer: JByteBuffer, limit: jint) -> jint {
+    parse_marshal_inplace(&mut env, buffer, limit, |dom, html| parse_archives_with_funds(dom, dom.parser(), html))
+}
+
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
+pub fn parseArchiveDownloadUrl(mut env: JNIEnv, _class: JClass, buffer: JByteBuffer, limit: jint) -> jint {
     parse_marshal_inplace(&mut env, buffer, limit, |dom, html| parse_archive_url(dom, dom.parser(), html))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.ProfileParser")]
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
 pub fn parseProfileUrl(mut env: JNIEnv, _class: JClass, buffer: JByteBuffer, limit: jint) -> jint {
     parse_marshal_inplace(&mut env, buffer, limit, |dom, _| parse_profile_url(dom, dom.parser()))
 }
 
-#[jni_fn("com.hippo.ehviewer.client.parser.ProfileParser")]
+#[jni_fn("com.hippo.ehviewer.client.parser.NativeParsers")]
 pub fn parseProfile(mut env: JNIEnv, _class: JClass, buffer: JByteBuffer, limit: jint) -> jint {
     parse_marshal_inplace(&mut env, buffer, limit, |dom, _| parse_profile(dom, dom.parser()))
 }
@@ -199,11 +198,7 @@ where
     F: Fn(&mut VDom, &str) -> Result<R>,
     R: Serialize,
 {
-    parse_raw_marshal_inplace(env, str, limit, |html| {
-        let mut dom = tl::parse(html, options)?;
-        ensure!(dom.version().is_some(), EhError::IpBanned(html.to_string()));
-        f(&mut dom, html)
-    })
+    parse_raw_marshal_inplace(env, str, limit, |html| parse_dom(html, options, &f))
 }
 
 pub fn parse_raw_marshal_inplace<F, R>(env: &mut JNIEnv, str: JByteBuffer, limit: jint, f: F) -> i32
@@ -211,29 +206,7 @@ where
     F: Fn(&str) -> Result<R>,
     R: Serialize,
 {
-    jni_throwing(env, |env| {
-        ensure!(limit > 0, "Empty response");
-        let buffer = deref_mut_direct_bytebuffer(env, str)?;
-
-        // SAFETY: ktor client ensure html content is valid utf-8.
-        let body = unsafe { from_utf8_unchecked(&buffer[..limit as usize]) };
-        match f(body) {
-            Ok(value) => serialize_to_buffer(buffer, &value),
-            Err(err) => {
-                if let Some(value) = err.downcast_ref::<EhError>() {
-                    serialize_to_buffer(buffer, value)
-                } else {
-                    Err(err)
-                }
-            }
-        }
-    })
-}
-
-fn serialize_to_buffer<T: Serialize>(buffer: &mut [u8], value: &T) -> Result<i32> {
-    let mut cursor = Cursor::new(buffer);
-    serde_cbor::to_writer(&mut cursor, value)?;
-    Ok(cursor.position() as i32)
+    jni_throwing(env, |env| marshal_inplace(deref_mut_direct_bytebuffer(env, str)?, limit as usize, f))
 }
 
 #[unsafe(no_mangle)]

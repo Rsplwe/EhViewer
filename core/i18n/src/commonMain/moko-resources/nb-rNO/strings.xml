@@ -187,4 +187,7 @@
     <string name="settings_privacy">Personvern</string>
     <string name="no_archives">Ingen arkiver</string>
     <string name="action_save_to">Lagre i …</string>
+    <string name="copy">Kopier</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Avbryt</string>
 </resources>

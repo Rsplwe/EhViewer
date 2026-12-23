@@ -1,3 +1,5 @@
+#![cfg(feature = "jvm")]
+
 use libwebp_sys::{MODE_rgbA, WebPAnimDecoder, WebPAnimDecoderGetInfo, WebPAnimDecoderGetNext, WebPAnimDecoderHasMoreFrames, WebPAnimDecoderNew, WebPAnimDecoderOptions, WebPAnimDecoderReset, WebPAnimInfo, WebPData};
 use std::mem::zeroed;
 use std::ptr::null_mut;

@@ -74,4 +74,7 @@
     <string name="duplicate_quick_search">Aynı bir hızlı arama zaten var. Adı \"%s\".</string>
     <string name="search_sp_err1">Sayfa oranı en fazla 10un altında olamaz</string>
     <string name="readme">BENIOKU</string>
+    <string name="copy">Kopyala</string>
+    <string name="ok">Tamam</string>
+    <string name="cancel">İptal</string>
 </resources>
