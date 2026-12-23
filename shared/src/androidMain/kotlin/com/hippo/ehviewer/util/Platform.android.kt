@@ -144,6 +144,9 @@ actual fun openByDefaultSettings() = with(ctx) {
 
 actual fun Context.isTagTranslatable() = resources.getBoolean(com.hippo.ehviewer.shared.R.bool.tag_translatable)
 
+actual val Throwable.displayMessage
+    get() = message
+
 actual val isNetworkAvailable
     get() = connectivityManager.activeNetwork != null
 

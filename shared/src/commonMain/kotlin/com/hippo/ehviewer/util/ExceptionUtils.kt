@@ -33,6 +33,6 @@ class LowSpeedException(
 fun Throwable.displayString(): String = logcat(this).let {
     when (this) {
         is HttpRequestTimeoutException, is ConnectTimeoutException, is SocketTimeoutException, is LowSpeedException -> appCtx.getString(R.string.error_timeout)
-        else -> message ?: appCtx.getString(R.string.error_unknown)
+        else -> displayMessage ?: appCtx.getString(R.string.error_unknown)
     }
 }

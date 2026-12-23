@@ -23,6 +23,7 @@ import com.hippo.ehviewer.ui.MainActivity
 import com.hippo.ehviewer.ui.settings.Preference
 import com.hippo.ehviewer.ui.tools.DialogState
 import dev.icerock.moko.resources.desc.StringDesc
+import io.ktor.client.engine.darwin.DarwinHttpRequestException
 import io.ktor.client.statement.HttpResponse
 import kotlin.coroutines.resume
 import kotlin.system.exitProcess
@@ -312,6 +313,10 @@ actual object AppHelper {
         return true
     }
 }
+
+// The message contains the whole user info of the error, which leaves no space for anything else on the screen
+actual val Throwable.displayMessage: String?
+    get() = generateSequence(this) { it.cause }.firstNotNullOfOrNull { it as? DarwinHttpRequestException }?.origin?.localizedDescription ?: message
 
 // Checks the default route instead of a host, which would block on DNS
 private fun reachabilityFlags(): UInt = memScoped {

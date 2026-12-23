@@ -88,6 +88,11 @@ expect object AppHelper {
  */
 expect fun Context.isTagTranslatable(): Boolean
 
+/**
+ * The message of this exception without details that are only useful for debugging.
+ */
+expect val Throwable.displayMessage: String?
+
 expect val isNetworkAvailable: Boolean
 
 expect val isActiveNetworkMetered: Boolean
