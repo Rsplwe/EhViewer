@@ -41,7 +41,7 @@ val generateBuildConfig = tasks.register<GenerateBuildConfig>("generateBuildConf
     fields.put("VERSION_CODE", "${AppVersion.CODE}")
     fields.put("COMMIT_SHA", git("rev-parse", "--short=7", "HEAD").map { "\"$it\"" })
     fields.put("COMMIT_TIME", git("log", "-1", "--format=%ct").map { "${it}L" })
-    fields.put("REPO_NAME", git("remote", "get-url", "origin").map { "\"${it.removeSuffix(".git").removePrefix("https://codeberg.org/")}\"" })
+    fields.put("REPO_NAME", git("remote", "get-url", "origin").map { "\"${it.removeSuffix(".git").removePrefix("https://github.com/").removePrefix("git@github.com:")}\"" })
     outputDir = layout.buildDirectory.dir("generated/buildConfig")
 }
 

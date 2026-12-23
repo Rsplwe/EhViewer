@@ -22,9 +22,8 @@ import tachiyomi.data.release.CommitComparison
 import tachiyomi.data.release.Release
 import tachiyomi.data.release.Repository
 import tachiyomi.data.release.WorkflowRuns
-import tachiyomi.data.release.downloadLink
 
-const val API_URL = "https://codeberg.org/api/v1/repos/${BuildConfig.REPO_NAME}"
+const val API_URL = "https://api.github.com/repos/${BuildConfig.REPO_NAME}"
 const val LATEST_RELEASE_URL = "$API_URL/releases/latest"
 
 object AppUpdater {
@@ -37,7 +36,7 @@ object AppUpdater {
             if (Settings.useCIUpdateChannel.value) {
                 val curSha = BuildConfig.COMMIT_SHA
                 val branch = statement(API_URL).executeAndParseAs<Repository>().defaultBranch
-                val run = statement("$API_URL/actions/runs?event=push&status=success&ref=refs/heads/$branch").executeAndParseAs<WorkflowRuns>().workflowRuns[0]
+                val run = statement("$API_URL/actions/workflows/ci.yml/runs?event=push&status=success&branch=$branch").executeAndParseAs<WorkflowRuns>().workflowRuns[0]
                 val shortSha = run.headSha.take(7)
                 if (shortSha != curSha) {
                     val artifacts = statement("$API_URL/actions/runs/${run.id}/artifacts").executeAndParseAs<Artifacts>()

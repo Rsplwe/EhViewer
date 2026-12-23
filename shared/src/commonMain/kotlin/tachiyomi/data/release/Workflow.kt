@@ -13,15 +13,16 @@ data class WorkflowRuns(@SerialName("workflow_runs") val workflowRuns: List<Work
 
 @Serializable
 data class WorkflowRun(
-    @SerialName("commit_sha") val headSha: String,
-    @SerialName("title") val title: String,
-    @SerialName("id") val id: Int,
+    @SerialName("head_sha") val headSha: String,
+    @SerialName("display_title") val title: String,
+    @SerialName("id") val id: Long,
 )
 
-typealias Artifacts = List<Artifact>
-
-val Artifacts.downloadLink
-    get() = (find { AppConfig.matchVariant(it.name) } ?: unreachable()).downloadLink
+@Serializable
+data class Artifacts(val artifacts: List<Artifact>) {
+    val downloadLink
+        get() = (artifacts.find { AppConfig.matchVariant(it.name) } ?: unreachable()).downloadLink
+}
 
 @Serializable
 data class Artifact(
