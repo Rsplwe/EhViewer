@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 @Suppress("UNCHECKED_CAST")
 inline fun <T : Any> nonNullState(block: MutableState<T>.() -> Unit) = (mutableStateOf<T?>(null) as MutableState<T>).apply(block) as State<T>
 
+// Always created explicitly, as view models can only be instantiated by reflection on JVM
 class StateMapViewModel : ViewModel() {
     val statesMap = mutableLongObjectMapOf<ArrayDeque<Any>>()
 }
@@ -36,7 +37,7 @@ class StateMapViewModel : ViewModel() {
 @Composable
 inline fun <reified T : Any> rememberInVM(
     crossinline init: @DisallowComposableCalls ViewModel.() -> T,
-) = with(viewModel<StateMapViewModel>()) {
+) = with(viewModel { StateMapViewModel() }) {
     val compositeKey = currentCompositeKeyHashCode
     remember {
         val states = statesMap.getOrPut(compositeKey, ::ArrayDeque)
@@ -55,7 +56,7 @@ inline fun <reified T : Any> rememberInVM(
 inline fun <T : Any, K : Any> rememberInVM(
     key: K,
     crossinline init: @DisallowComposableCalls ViewModel.() -> T,
-) = with(viewModel<StateMapViewModel>()) {
+) = with(viewModel { StateMapViewModel() }) {
     val compositeKey = currentCompositeKeyHashCode
     remember(key) {
         val states = statesMap.getOrPut(compositeKey, ::ArrayDeque)
