@@ -37,6 +37,7 @@ import com.ehviewer.core.util.Context
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.collectAsState
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 context(ctx: Context)
@@ -61,15 +62,18 @@ fun SecurityScreen(onError: () -> Unit, modifier: Modifier) {
 
     // Always called on the main thread
     fun startAuthentication() {
-        if (isAuthenticating) return
+        if (!locked || isAuthenticating) return
         isAuthenticating = true
         authenticate()
     }
 
     val securityDelay by Settings.securityDelay.collectAsState { it.minutes }
-    var leaveTime by remember { mutableStateOf(TimeSource.Monotonic.markNow()) }
+    var leaveTime by remember { mutableStateOf<TimeMark?>(null) }
     LifecycleResumeEffect(Unit) {
-        if (security && leaveTime.elapsedNow() > securityDelay) {
+        // The iOS authentication prompt can pause the app and resume it after unlocking.
+        val leftAt = leaveTime
+        leaveTime = null
+        if (security && leftAt != null && leftAt.elapsedNow() >= securityDelay) {
             locked = true
         }
         onPauseOrDispose {
