@@ -66,7 +66,7 @@ jobs:
   ios:
     # Uploads to the release created by the other job
     needs: build
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - name: Checkout
         uses: actions/checkout@v6
