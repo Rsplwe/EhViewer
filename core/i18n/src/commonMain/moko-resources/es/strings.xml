@@ -103,7 +103,7 @@
     <!-- Gallery detail -->
     <string name="download">Descargar</string>
     <string name="read">Leer</string>
-    <string name="favored_times">\u2665 %d</string>
+    <string name="favored_times">♥ %d</string>
     <string name="rating_text">%1$s (%2$.2f, %3$d)</string>
     <string name="torrent_count">Torrent (%d)</string>
     <string name="share">Compartir</string>

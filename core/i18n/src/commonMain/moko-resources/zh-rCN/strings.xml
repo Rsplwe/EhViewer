@@ -108,7 +108,7 @@
     <!-- Gallery detail -->
     <string name="download">下载</string>
     <string name="read">阅读</string>
-    <string name="favored_times">\u2665 %d</string>
+    <string name="favored_times">♥ %d</string>
     <string name="rating_text">%1$s (%2$.2f, %3$d)</string>
     <string name="torrent_count">种子 (%d)</string>
     <string name="share">分享</string>
