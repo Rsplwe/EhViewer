@@ -17,7 +17,7 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version-file: .java-version
 
       - name: Setup Android SDK
@@ -54,7 +54,7 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version-file: .java-version
 
       - name: Setup Android SDK
@@ -110,7 +110,7 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version-file: .java-version
 
       - name: Setup Rust
